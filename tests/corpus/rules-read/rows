@@ -1,2 +1,5 @@
 # rules-read: what a makefile line sees when it is read (gmake 4.4.1)
 list -f list.mk
+empty -f empty.mk
+bare -f bare.mk
+only -f only.mk
