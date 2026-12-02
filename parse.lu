@@ -1490,7 +1490,11 @@ fn parse_lines(
                                     line_num += 1
                                     continue
                                 }
-                                let rule = parse_rule(expanded, line_number) else |e2| match e2 {
+                                // With no `;` of its own the line's recipe starts at a `;` that
+                                // came from a variable; what follows was expanded with the line
+                                let late = if semi < 0 then rule_semicolon(expanded) else -1
+                                let names = if late >= 0 then expanded[0..late] else expanded
+                                let rule = parse_rule(names, line_number) else |e2| match e2 {
                                     none => {
                                         // Unknown line: not blank, not a comment, not a recipe line,
                                         // not an assignment, not a rule, not a refusal.
@@ -1508,12 +1512,21 @@ fn parse_lines(
                                     (mut current_rule.recipe).push(line[semi + 1..].trim_start())
                                     current_rule.first_recipe_line = line_number
                                 }
+                                if late >= 0 {
+                                    let rest = expanded[late + 1..].trim_start()
+                                    (mut current_rule.recipe).push(rest)
+                                    current_rule.first_recipe_line = line_number
+                                }
                                 has_rule = true
                                 line_num += 1
                                 continue
                             },
                         }
-                        (mut db.phonies).push(phony)
+                        // Its names are read when its line is read, as a rule's are
+                        let text = str.join(" ", phony.names)
+                        let names = read_expand(mut v, text, file, line_number)?
+                        let read = Phony { names: split_on_whitespace(names), line: phony.line }
+                        (mut db.phonies).push(read)
                         special_rule = true
                         line_num += 1
                         continue

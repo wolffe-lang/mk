@@ -1059,3 +1059,9 @@ fn test_rule_without_target() {
     let r = parse_rule_ok(": x", 3)
     assert(r.targets.len == 0 && r.prereqs.len == 1 && r.line == 3, "a rule that names no target")
 }
+
+fn test_semicolon_from_variable() {
+    let db = parse_makefile_ok("S := ;\nall: $(S) echo x\nP = t\n.PHONY: $(P)\n")
+    assert(db.rules[0].prereqs.len == 0 && db.rules[0].recipe[0] == "echo x", "its recipe")
+    assert(db.phonies[0].names[0] == "t", "a .PHONY name read when read")
+}
