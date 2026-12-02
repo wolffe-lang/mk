@@ -24,6 +24,7 @@
 - A rule's targets and prerequisites are expanded when its line is read, in the variables as they are then: `X := 1`, `t: $(X)`, `X := 2` builds `1` (mk expanded them after reading every line, and built `2`). An `$(eval)` in them defines what it defines for the lines after it, a `$(info)` prints once, an `$(error)` stops the reading at its line (mk read on, and printed a second `unterminated variable reference` line), and a `:` from a variable separates the rule (`R = a: b` then `$(R)`)
 - A `;` from a variable starts the recipe of a rule line that has none of its own (`SEMI := ;`, `all: a $(SEMI) echo x`); the text after it was expanded with the line and is expanded again when it runs. mk took the `;` for a prerequisite. `.PHONY`'s names are expanded when its line is read (`.PHONY: $(P)` made nothing phony)
 - The overriding-recipe warnings are printed when the overriding rule has been read, before the lines after it (mk printed them after reading every line, and not at all when a later line stopped the reading), and each names the file its recipe is in (`override-inc1.mk:2:` for a recipe in an included file, where mk named the main makefile); an `$(eval)` that overrides a recipe warns at the eval
+- Under a bare `export`, under `.EXPORT_ALL_VARIABLES` and from the command line, only a name the shell can hold (letters, digits and `_`, not starting with a digit) is exported, as gmake does; `.X`, `A-B` or `1AB` is exported only by `export NAME` (mk exported every name)
 
 ## 0.4.0 (2026-10-30)
 

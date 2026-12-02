@@ -332,6 +332,20 @@ fn expand_auto(
     return result
 }
 
+/// A name the shell can hold: letters, digits and `_`, not starting with a digit.
+fn shell_name(name: str) -> bool {
+    var i = 0
+    while i < name.len {
+        let c = name.get(i..i + 1) else ""
+        let letter = c >= "a" && c <= "z" || c >= "A" && c <= "Z" || c == "_"
+        if !(letter || i > 0 && c >= "0" && c <= "9") {
+            return false
+        }
+        i += 1
+    }
+    name.len > 0
+}
+
 /// Give recipes the environment GNU make gives them: variables that came
 /// from the environment (their current value), the exported ones, and
 /// everything when `export` stands alone; an unexported name is removed.
@@ -357,12 +371,11 @@ fn export_environment(v: Vars) -> () ! {invalid} {
         let val = map.get(v.table, name) else {
             continue
         }
-        // Export if: export_all is true, or the variable is marked exported,
-        // or the variable came from the environment or CLI
-        let should_export = v.export_all ||
-            val.exported ||
-            val.origin == "env" ||
-            val.origin == "cli"
+        // A name the shell can hold is exported when `export` stood alone, when it is
+        // marked exported, or when it came from the environment or the command line;
+        // gmake exports any other name only when the makefile exports it
+        let wanted = v.export_all || val.exported || val.origin == "env" || val.origin == "cli"
+        let should_export = if shell_name(name) then wanted else val.exported && val.origin != "cli"
         if should_export {
             // Expand the value (recursive variables expand now)
             let expanded = expand(v, val.value, val.line) else |e| match e {

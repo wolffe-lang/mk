@@ -1065,3 +1065,9 @@ fn test_semicolon_from_variable() {
     assert(db.rules[0].prereqs.len == 0 && db.rules[0].recipe[0] == "echo x", "its recipe")
     assert(db.phonies[0].names[0] == "t", "a .PHONY name read when read")
 }
+
+fn test_shell_name() {
+    assert(shell_name("AB_1") && shell_name("_x"), "letters, digits and _")
+    assert(!shell_name(".X") && !shell_name("A-B"), "a dot or a dash")
+    assert(!shell_name("1AB") && !shell_name(""), "a digit first, or nothing")
+}
