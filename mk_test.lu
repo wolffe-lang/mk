@@ -1054,3 +1054,8 @@ fn test_recipe_prefix() {
     let refused = parse_makefile_ok("ifeq (a,a)\n.RECIPEPREFIX = >\nendif\nall: ; @:\n")
     assert(refused.rules.len == 0, "a .RECIPEPREFIX set in a conditional is refused")
 }
+
+fn test_rule_without_target() {
+    let r = parse_rule_ok(": x", 3)
+    assert(r.targets.len == 0 && r.prereqs.len == 1 && r.line == 3, "a rule that names no target")
+}

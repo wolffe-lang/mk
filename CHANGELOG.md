@@ -20,6 +20,7 @@
 - The overriding-recipe warnings name each recipe's first line (`Makefile:4:` and `Makefile:2:` for rules on lines 1 and 3), not the rules' lines
 - A tab line outside a rule that is read as a makefile line is joined and stripped as one: `\tW = a \` then `\t    b` is `a b`, and `\tZ = 3# c` is `3` (mk kept the backslash-newline and the comment)
 - An included file is in `MAKEFILE_LIST` while it is read, as in gmake, so `$(MAKEFILE_LIST)` and `$(warning)` in it name it; mk added it after reading it (`list-a.mk:2: in-a` was `list.mk:2: in-a`)
+- A rule line that names no target (`: y`, a bare `:`) is read and ignored with its recipe lines, as gmake does, and a makefile with nothing else says `No targets`; mk said `missing separator`
 
 ## 0.4.0 (2026-10-30)
 
