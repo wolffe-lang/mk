@@ -3,3 +3,12 @@ list -f list.mk
 empty -f empty.mk
 bare -f bare.mk
 only -f only.mk
+immediate -f immediate.mk
+target -f target.mk
+eval -f eval.mk
+eval-rule -f eval-rule.mk
+once -f once.mk
+error -f error.mk
+colon -f colon.mk
+dollar -f dollar.mk
+list-rule -f list-rule.mk
