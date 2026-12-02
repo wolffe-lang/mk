@@ -1,0 +1,2 @@
+# rules-read: what a makefile line sees when it is read (gmake 4.4.1)
+list -f list.mk
