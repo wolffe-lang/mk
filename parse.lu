@@ -324,6 +324,24 @@ fn prefix_refusal(file: str, line: int) -> str {
     "mk: {file}:{line}: .RECIPEPREFIX {how} is not supported"
 }
 
+/// Add a rule the reader has finished. When a target that had a recipe gets
+/// another, gmake warns as soon as it has read the rule: the new recipe's first
+/// line overrides, the old one's is ignored. Each names the file it is in.
+fn add_rule(mut db: Database, mut v: Vars, rule: Rule, file: str) {
+    if rule.recipe.len > 0 {
+        let here = "{file}:{rule.first_recipe_line}"
+        for t in rule.targets {
+            let old = map.get(v.recipes, t) else ""
+            if old.len > 0 {
+                eprint("{here}: warning: overriding recipe for target '{t}'")
+                eprint("{old}: warning: ignoring old recipe for target '{t}'")
+            }
+            map.set(mut v.recipes, t, here)
+        }
+    }
+    (mut db.rules).push(rule)
+}
+
 /// A makefile line's text expanded as it is read, in the variables as they are
 /// then; gmake's fatal errors in it stop the reader at its line.
 fn read_expand(mut v: Vars, text: str, file: str, line: int) -> str ! {Parse(ParseErr)} {
@@ -1056,7 +1074,7 @@ fn parse_lines(
         // directive does not, so the recipe lines inside `ifeq … endif` stay its own
         if live && parse_conditional(stripped).len == 0 {
             if has_rule {
-                (mut db.rules).push(current_rule)
+                add_rule(mut db, mut v, current_rule, file)
                 has_rule = false
             }
             special_rule = false
@@ -1714,7 +1732,7 @@ fn parse_lines(
     merge_evaluated(mut db, mut v)
     // Save the last rule if any
     if has_rule {
-        (mut db.rules).push(current_rule)
+        add_rule(mut db, mut v, current_rule, file)
     }
 
     // Check for open conditionals (missing endif)
@@ -1836,6 +1854,9 @@ fn parse_makefile_files(
     env_wins: bool,
     env_names: Map[str, int],
 ) -> Database ! {parse, Parse(ParseErr), io} {
+    // Every read starts with no recipe seen: the first, and the one after an
+    // included makefile was remade
+    v.recipes = Map[str, str]()
     var db = Database {
         assignments: List[Assignment](),
         rules: List[Rule](),

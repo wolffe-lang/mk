@@ -49,6 +49,9 @@ struct Vars {
     // Recipe lines run so far (printed, under -n): a goal whose update started
     // none says `is up to date` or `Nothing to be done`, as gmake does
     commands_started: int,
+    // Each target's recipe as `FILE:LINE` of its first line, for the warnings
+    // gmake prints when a later rule overrides it
+    recipes: Map[str, str],
 }
 
 /// Create a new empty variable table.
@@ -63,6 +66,7 @@ fn new_vars() -> Vars {
         reading: false,
         evaluated: new_database(),
         commands_started: 0,
+        recipes: Map[str, str](),
     }
 }
 
