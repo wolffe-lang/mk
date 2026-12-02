@@ -20,3 +20,9 @@ semi-lit -f semi-lit.mk
 semi-dollar -f semi-dollar.mk
 phony -f phony.mk
 phony-late -f phony-late.mk
+override -f override.mk
+override-inc -f override-inc.mk
+override-in -f override-in.mk
+override-eval -f override-eval.mk
+# override-info: test.sh sorts its output, so only the compare sees the order
+override-info -f override-info.mk
