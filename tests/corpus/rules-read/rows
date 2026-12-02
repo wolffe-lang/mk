@@ -12,3 +12,11 @@ error -f error.mk
 colon -f colon.mk
 dollar -f dollar.mk
 list-rule -f list-rule.mk
+semi -f semi.mk
+semi-dry -f semi.mk -n
+semi-value -f semi-value.mk
+semi-empty -f semi-empty.mk
+semi-lit -f semi-lit.mk
+semi-dollar -f semi-dollar.mk
+phony -f phony.mk
+phony-late -f phony-late.mk
