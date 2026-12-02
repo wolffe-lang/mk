@@ -1567,8 +1567,12 @@ fn parse_lines(
                         })
                         continue
                     }
-                    // Read and parse each file
+                    // Read and parse each file; it is in MAKEFILE_LIST while it is
+                    // read, as gmake has it, so a line in it sees its own name
                     for g in globs {
+                        let current_list = var_value(v, "MAKEFILE_LIST")
+                        let listed = if current_list.len > 0 then current_list + " " + g else g
+                        set_var(mut v, "MAKEFILE_LIST", listed, "=", 0)
                         let sub_db = parse_makefile_file(
                             g,
                             mut v,
@@ -1645,13 +1649,6 @@ fn parse_lines(
                         }
                         for r in sub_db.refusals {
                             (mut db.refusals).push(r)
-                        }
-                        // Update MAKEFILE_LIST
-                        let current_list = var_value(v, "MAKEFILE_LIST")
-                        if current_list.len > 0 {
-                            set_var(mut v, "MAKEFILE_LIST", current_list + " " + g, "=", 0)
-                        } else {
-                            set_var(mut v, "MAKEFILE_LIST", g, "=", 0)
                         }
                     }
                 }
