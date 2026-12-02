@@ -130,9 +130,8 @@ A prerequisite with no rule that does not exist is an error:
   of options; `mk -x` prints its usage; the first line agrees and the E1 row checks it)
 - `$(MAKE)` expands to the literal `mk` (gmake prints its absolute path); this changes
   when mk reads its own path with `env_arg0()` (in wolf since 0.2.36)
-- `$(eval …)` in an `ifeq`/`ifdef` condition, or in a rule's target or prerequisite list,
-  runs on a copy of the variables (mk expands rule lines after reading, gmake while
-  reading), so what it defines does not reach the makefile
+- `$(eval …)` in an `ifeq`/`ifdef` condition runs on a copy of the variables, so what it
+  defines does not reach the makefile
 
 ### Divergences from gmake 4.4.1
 

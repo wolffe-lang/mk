@@ -21,6 +21,7 @@
 - A tab line outside a rule that is read as a makefile line is joined and stripped as one: `\tW = a \` then `\t    b` is `a b`, and `\tZ = 3# c` is `3` (mk kept the backslash-newline and the comment)
 - An included file is in `MAKEFILE_LIST` while it is read, as in gmake, so `$(MAKEFILE_LIST)` and `$(warning)` in it name it; mk added it after reading it (`list-a.mk:2: in-a` was `list.mk:2: in-a`)
 - A rule line that names no target (`: y`, a bare `:`) is read and ignored with its recipe lines, as gmake does, and a makefile with nothing else says `No targets`; mk said `missing separator`
+- A rule's targets and prerequisites are expanded when its line is read, in the variables as they are then: `X := 1`, `t: $(X)`, `X := 2` builds `1` (mk expanded them after reading every line, and built `2`). An `$(eval)` in them defines what it defines for the lines after it, a `$(info)` prints once, an `$(error)` stops the reading at its line (mk read on, and printed a second `unterminated variable reference` line), and a `:` from a variable separates the rule (`R = a: b` then `$(R)`)
 
 ## 0.4.0 (2026-10-30)
 

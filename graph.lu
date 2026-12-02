@@ -217,9 +217,8 @@ fn newer_prereqs(g: Graph, name: str, built: Map[str, int]) -> List[str] {
     return result
 }
 
-/// Build the graph from a parsed database.
-/// Variables in prerequisite names are expanded at graph-build time,
-/// so that `all: $(OBJS)` resolves to `all: a.txt b.txt c.txt`.
+/// Build the graph from a parsed database. The reader expanded each rule's
+/// targets and prerequisites when it read the rule line; they merge as they are.
 fn build_graph(db: Database, v: Vars, makefile: str) -> Graph ! {
     Unterminated(int, str),
     Cycle(int, str),
@@ -233,63 +232,19 @@ fn build_graph(db: Database, v: Vars, makefile: str) -> Graph ! {
             map.set(mut phony_set, n, 1)
         }
     }
-    // Add rules — expand variables in target and prerequisite names
+    // Add rules
     for r in db.rules {
-        for t in r.targets {
-            // Expand target names
-            let expanded_target = expand(v, t, r.line) else |e| match e {
-                Unterminated(l, m) => {
-                    eprint("{makefile}:{l}: *** {m}.  Stop.")
-                    return Unterminated(l, m)
-                },
-                Cycle(l, n) => {
-                    eprint(
-                        "{makefile}:{l}: *** Recursive variable '{n}' references itself (eventually).  Stop.",
-                    )
-                    return Cycle(l, n)
-                },
-                Refuse(l, msg) => {
-                    eprint(refusal_text("mk: ", makefile, l, msg))
-                    return Unterminated(l, "unterminated variable reference")
-                },
-            }
-            // Expand prerequisite names and split on whitespace
-            var expanded_prereqs = List[str]()
-            for p in r.prereqs {
-                let expanded = expand(v, p, r.line) else |e| match e {
-                    Unterminated(l, m) => {
-                        eprint("{makefile}:{l}: *** {m}.  Stop.")
-                        return Unterminated(l, m)
-                    },
-                    Cycle(l, n) => {
-                        eprint(
-                            "{makefile}:{l}: *** Recursive variable '{n}' references itself (eventually).  Stop.",
-                        )
-                        return Cycle(l, n)
-                    },
-                    Refuse(l, msg) => {
-                        eprint(refusal_text("mk: ", makefile, l, msg))
-                        return Unterminated(l, "unterminated variable reference")
-                    },
-                }
-                // Split on whitespace to handle variables that expand to multiple words
-                for word in expanded.words() {
-                    (mut expanded_prereqs).push(word)
-                }
-            }
-            // A variable in the target list can name several targets, or none
-            for target in expanded_target.words() {
-                add_node(
-                    mut g,
-                    target,
-                    expanded_prereqs,
-                    r.recipe,
-                    r.first_recipe_line,
-                    r.line,
-                    map.has(phony_set, target),
-                    makefile,
-                )
-            }
+        for target in r.targets {
+            add_node(
+                mut g,
+                target,
+                r.prereqs,
+                r.recipe,
+                r.first_recipe_line,
+                r.line,
+                map.has(phony_set, target),
+                makefile,
+            )
         }
     }
     return g

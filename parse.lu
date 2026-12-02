@@ -324,6 +324,19 @@ fn prefix_refusal(file: str, line: int) -> str {
     "mk: {file}:{line}: .RECIPEPREFIX {how} is not supported"
 }
 
+/// A makefile line's text expanded as it is read, in the variables as they are
+/// then; gmake's fatal errors in it stop the reader at its line.
+fn read_expand(mut v: Vars, text: str, file: str, line: int) -> str ! {Parse(ParseErr)} {
+    expand_store(mut v, text, line) else |e| match e {
+        Refuse(l, msg) => return Parse(ParseErr { file: file, line: l, message: msg[4..msg.len] }),
+        Unterminated(l, m) => return Parse(ParseErr { file: file, line: l, message: m }),
+        Cycle(l, n) => {
+            let m = "Recursive variable '{n}' references itself (eventually)"
+            return Parse(ParseErr { file: file, line: l, message: m })
+        },
+    }
+}
+
 /// Strip a `#` comment from a line (not inside a recipe).
 /// A `\#` is an escaped `#` and is not a comment start.
 fn strip_comment(line: str) -> str {
@@ -1467,41 +1480,17 @@ fn parse_lines(
                                     line_num += 1
                                     continue
                                 }
-                                // A line that starts with $(…) is a top-level function call,
-                                // not a rule: the : inside $(…) is not a rule separator.
-                                // A recipe after `;` is not expanded here: it is expanded
-                                // when the rule runs.
-                                if head.starts_with("$(") {
-                                    let expanded_line = expand_store(
-                                        mut v,
-                                        head,
-                                        line_number,
-                                    ) else |e| match e {
-                                        Refuse(l, msg) => {
-                                            // gmake's $(error …) at read time: fatal, nothing after it is read
-                                            return Parse(ParseErr {
-                                                file: file,
-                                                line: l,
-                                                message: msg[4..msg.len],
-                                            })
-                                        },
-                                        Unterminated(l, m) => {
-                                            return Parse(ParseErr {
-                                                file: file,
-                                                line: l,
-                                                message: m,
-                                            })
-                                        },
-                                        _ => "",
-                                    }
-                                    // gmake: a line that expands to nothing is nothing
-                                    if expanded_line.trim().len == 0 {
-                                        line_num += 1
-                                        continue
-                                    }
+                                // The line is read when it is read: a rule's targets and
+                                // prerequisites are expanded now, in the variables as they
+                                // are (gmake's immediate context), and a top-level $(…)
+                                // runs once. A recipe after `;` waits until the rule runs.
+                                let expanded = read_expand(mut v, head, file, line_number)?
+                                // gmake: a line that expands to nothing is nothing
+                                if expanded.trim().len == 0 {
+                                    line_num += 1
+                                    continue
                                 }
-                                // Not a function call, try as rule
-                                let rule = parse_rule(head, line_number) else |e2| match e2 {
+                                let rule = parse_rule(expanded, line_number) else |e2| match e2 {
                                     none => {
                                         // Unknown line: not blank, not a comment, not a recipe line,
                                         // not an assignment, not a rule, not a refusal.
