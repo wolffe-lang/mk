@@ -1071,3 +1071,20 @@ fn test_shell_name() {
     assert(!shell_name(".X") && !shell_name("A-B"), "a dot or a dash")
     assert(!shell_name("1AB") && !shell_name(""), "a digit first, or nothing")
 }
+
+fn test_default_goal_read() {
+    var v = new_vars()
+    let empty = Map[str, int]()
+    let text = ".x: ; @:\nall: ; @:\nb: ; @:\n"
+    let db = parse_makefile(
+        text,
+        "f.mk",
+        mut v,
+        empty,
+        List[str](),
+        false,
+        empty,
+    ) else new_database()
+    let goal = var_value(v, ".DEFAULT_GOAL")
+    assert(db.rules.len == 3 && goal == "all", "the first target without a dot")
+}

@@ -1524,6 +1524,19 @@ fn parse_lines(
                                     },
                                 }
                                 current_rule = rule
+                                // While .DEFAULT_GOAL is empty, the first target read that does
+                                // not start with `.` (one with a `/` may) becomes the default goal,
+                                // stored as it is (the name was expanded already); never over the
+                                // command line's value, empty or not
+                                let goal_unset = var_value(v, ".DEFAULT_GOAL").len == 0
+                                if goal_unset && var_origin(v, ".DEFAULT_GOAL") != "cli" {
+                                    for t in current_rule.targets {
+                                        if !t.starts_with(".") || t.contains("/") {
+                                            set_var(mut v, ".DEFAULT_GOAL", t, "=immediate", 0)
+                                            break
+                                        }
+                                    }
+                                }
                                 if semi >= 0 {
                                     // The text after `;` is the first recipe line, its leading
                                     // whitespace dropped; `t: ;` is an empty recipe, not none

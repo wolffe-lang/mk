@@ -25,6 +25,7 @@
 - A `;` from a variable starts the recipe of a rule line that has none of its own (`SEMI := ;`, `all: a $(SEMI) echo x`); the text after it was expanded with the line and is expanded again when it runs. mk took the `;` for a prerequisite. `.PHONY`'s names are expanded when its line is read (`.PHONY: $(P)` made nothing phony)
 - The overriding-recipe warnings are printed when the overriding rule has been read, before the lines after it (mk printed them after reading every line, and not at all when a later line stopped the reading), and each names the file its recipe is in (`override-inc1.mk:2:` for a recipe in an included file, where mk named the main makefile); an `$(eval)` that overrides a recipe warns at the eval
 - Under a bare `export`, under `.EXPORT_ALL_VARIABLES` and from the command line, only a name the shell can hold (letters, digits and `_`, not starting with a digit) is exported, as gmake does; `.X`, `A-B` or `1AB` is exported only by `export NAME` (mk exported every name)
+- `.DEFAULT_GOAL` is set when the first rule is read, to its first target that does not start with `.` (one with a `/` may), as a simple variable of origin `file` (empty before, unless the command line set it, and never over the command line's value), and set again by the next rule after it is emptied; with no goal named, an empty `.DEFAULT_GOAL` is `No targets` (mk set it after reading every line and fell back to the first target, `.hidden` included)
 
 ## 0.4.0 (2026-10-30)
 

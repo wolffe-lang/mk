@@ -436,6 +436,11 @@ fn run(mut f: Flags) -> int {
     // CURDIR: the working directory after -C (the physical path, symlinks resolved)
     let curdir = env.cwd() else |_| ""
     set_var(mut v, "CURDIR", curdir, ":=", 0)
+    // .DEFAULT_GOAL is empty, simple and of origin file until the reader reads a
+    // rule, unless the command line set it
+    if !var_defined(v, ".DEFAULT_GOAL") {
+        set_var(mut v, ".DEFAULT_GOAL", "", ":=", 0)
+    }
     // Determine the files to read: if -f was given, use those; otherwise use "Makefile"
     var files = List[str]()
     if f.files.len > 0 {
@@ -693,11 +698,9 @@ fn run(mut f: Flags) -> int {
             return 2
         },
     }
-    // Set .DEFAULT_GOAL: the first target in the file, if not already set by the Makefile.
-    // If the Makefile set .DEFAULT_GOAL, use that value as the default goal.
-    // If the value names more than one word, refuse it.
+    // With no goal named the goal is .DEFAULT_GOAL, which the reader set from the first
+    // rule it read unless the makefile set it; a value of more than one word is refused
     if f.goals.len == 0 {
-        // No goals on the command line; use .DEFAULT_GOAL if set, else the first target
         let default_goal = var_value(v, ".DEFAULT_GOAL")
         if default_goal.len > 0 {
             // .DEFAULT_GOAL was set by the Makefile
@@ -707,22 +710,10 @@ fn run(mut f: Flags) -> int {
                 return 2
             }
             (mut f.goals).push(default_goal)
-        } else if g.order.len > 0 {
-            // .DEFAULT_GOAL was not set; use the first target
-            (mut f.goals).push(g.order[0])
-            // Set .DEFAULT_GOAL to the first target (for -p output)
-            set_var(mut v, ".DEFAULT_GOAL", g.order[0], "=", 0)
-        }
-    } else {
-        // Goals were given on the command line; set .DEFAULT_GOAL to the first target
-        // (for -p output) only if it wasn't already set by the Makefile
-        let default_goal = var_value(v, ".DEFAULT_GOAL")
-        if default_goal.len == 0 && g.order.len > 0 {
-            set_var(mut v, ".DEFAULT_GOAL", g.order[0], "=", 0)
         }
     }
-    // If there are no goals and no targets, print "No targets. Stop." and exit 2.
-    if f.goals.len == 0 && g.order.len == 0 {
+    // An empty .DEFAULT_GOAL (no rule read, or the makefile emptied it): "No targets"
+    if f.goals.len == 0 {
         eprint("mk: *** No targets.  Stop.")
         return 2
     }
