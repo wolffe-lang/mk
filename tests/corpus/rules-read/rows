@@ -31,3 +31,14 @@ export-named -f export-named.mk
 export-all -f export-all.mk
 export-cli -f export-cli.mk .X=1 A-B=2 C=3
 export-goal -f export-goal.mk
+goal -f goal.mk
+goal-reset -f goal-reset.mk
+goal-dot -f goal-dot.mk
+goal-cli -f goal-dot.mk .hidden
+goal-inc -f goal-inc.mk
+goal-only -f goal-only.mk
+goal-slash -f goal-slash.mk
+goal-origin -f goal-origin.mk
+goal-origin-cli -f goal-origin.mk .DEFAULT_GOAL=all
+goal-dollar -f goal-dollar.mk
+goal-cli-empty -f goal-dollar.mk .DEFAULT_GOAL=
