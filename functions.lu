@@ -817,8 +817,8 @@ fn file_write(path: str, data: str, append: bool, line: int) -> () ! {Refuse(int
 
 /// An `intcmp` argument: an optional sign and decimal digits (whitespace
 /// trimmed), or gmake's fatal line naming the argument as written. The value
-/// is signed; two negatives order as numbers do (R-mk-1: gmake 4.4.1 orders
-/// them by magnitude, a documented divergence).
+/// is signed; two negatives order as numbers do, as the manual says (gmake
+/// 4.4.1 orders them by magnitude, a documented divergence).
 fn int_arg(text: str, which: str, line: int) -> int ! {Refuse(int, str)} {
     let t = text.trim()
     if t.len == 0 {
