@@ -523,7 +523,7 @@ fn test_function_intcmp() {
     )
     assert(
         (expand(v, "$(intcmp -5,-3,lt,eq,gt)", 1) else "") == "lt",
-        "intcmp: two negatives order as numbers (R-mk-1)",
+        "intcmp: two negatives order as numbers, as the manual says",
     )
     assert((expand(v, "$(intcmp -1,1,lt,eq,gt)", 1) else "") == "lt", "intcmp: mixed signs")
     assert(
