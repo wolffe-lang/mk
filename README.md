@@ -1,9 +1,8 @@
 # mk
 
-> **Built by wollf.** This program was written by [wollf-v7sf3](https://huggingface.co/wolffe-lang/wollf-v7sf3),
-> a 27B model trained to write wolf, driven through opencode by the prompts in `prompts/`, with a human
-> reviewer judging each phase and writing the next. Every claim below is pasted from the binary; the test
-> script is the reason to trust it.
+> **Built by a language model.** This program was written by a 27B model trained to write wolf, driven
+> through opencode by one prompt per phase, with a human reviewer judging each phase and writing the next.
+> Every claim below is pasted from the binary; the test script is the reason to trust it.
 
 A `make` for a growing part of GNU make — targets, prerequisites, recipes, variables in
 every flavour, automatic variables, mtime-driven rebuilds, `-n`, `-k`, `-j N`, `include`,
@@ -137,7 +136,7 @@ A prerequisite with no rule that does not exist is an error:
 
 | construct | divergence |
 |---|---|
-| `$(intcmp -5,-3,…)` | gmake 4.4.1 orders two negatives by magnitude (`gt`); mk orders them as numbers (`lt`), as the manual says (R-mk-1) |
+| `$(intcmp -5,-3,…)` | gmake 4.4.1 orders two negatives by magnitude (`gt`); mk orders them as numbers (`lt`), as the manual says |
 
 ## Tests
 
@@ -190,5 +189,4 @@ Machine: Apple M5 Pro, macOS, wolf 0.2.34. Date: 2026-10-23.
 | `README.md` | this file |
 | `LICENSE` | Apache License 2.0 |
 | `.gitignore` | Ignore build artifacts and corpus outputs |
-| `prompts/` | The prompts that built mk |
 | `tests/corpus/` | Self-contained Makefiles with source files |
