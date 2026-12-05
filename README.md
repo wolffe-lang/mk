@@ -136,7 +136,7 @@ A prerequisite with no rule that does not exist is an error:
 
 | construct | divergence |
 |---|---|
-| `$(intcmp -5,-3,…)` | gmake 4.4.1 orders two negatives by magnitude (`gt`); mk orders them as numbers (`lt`), as the manual says |
+| `$(intcmp -5,-3,…)` | gmake 4.4.1 orders two negatives by magnitude (`gt`); mk orders them as numbers (`lt`), as the manual says (R-mk-1) |
 
 ## Tests
 
