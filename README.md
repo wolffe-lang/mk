@@ -57,6 +57,7 @@ Usage: mk [-f FILE] [-C DIR] [-n] [-s] [-k] [-j [N]] [-p] [-I DIR] [-e] [NAME=VA
 | variables (conditional) | `DEBUG ?= 0` |
 | variables (append) | `CFLAGS += -g` |
 | variable reference | `$(CFLAGS)`, `${CFLAGS}` |
+| order-only prerequisites | `out: normal | directory` builds both lists before `out`; only normal prerequisites affect freshness |
 | automatic variables | `$@` `$<` `$^` `$?` |
 | `$$` literal dollar | `$$HOME` → `$HOME` for the shell |
 | `#` comments | `# this is a comment` |
@@ -93,7 +94,6 @@ Usage: mk [-f FILE] [-C DIR] [-n] [-s] [-k] [-j [N]] [-p] [-I DIR] [-e] [NAME=VA
 |---|---|
 | pattern rules | `pattern rules are not supported` |
 | `.SUFFIXES` | `.SUFFIXES is not supported` |
-| `|` order-only prerequisites | `order-only prerequisites are not supported` |
 | `::` double-colon rules | `double-colon rules are not supported` |
 | `.RECIPEPREFIX` set where mk cannot follow it (a conditional, an included file, `$(eval)`, a reference, `define`, `undefine`, `?=`, a command-line value) | `.RECIPEPREFIX set in a conditional, an included file, $(eval) or from a reference is not supported` (at the next line read) |
 

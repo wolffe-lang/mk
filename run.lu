@@ -142,7 +142,7 @@ fn prereq_ran(g: Graph, ran: Map[str, int], name: str) -> bool {
     let node = map.get(g.nodes, name) else {
         return false
     }
-    for p in node.prereqs {
+    for p in build_prereqs(node) {
         if map.has(ran, p) {
             return true
         }
@@ -346,7 +346,7 @@ fn build_recursive(
     }
     let new_in_progress = "{in_progress}{name}\n"
     var prereq_failed = false
-    for p in node.prereqs {
+    for p in build_prereqs(node) {
         let result = build_recursive(
             g,
             mut v,
@@ -538,7 +538,7 @@ fn discover_recursive(
             let dep_node = map.get(g.nodes, candidate) else {
                 continue
             }
-            for p in dep_node.prereqs {
+            for p in build_prereqs(dep_node) {
                 if p == name {
                     needed_by = candidate
                     break
@@ -567,7 +567,7 @@ fn discover_recursive(
         return
     }
     let new_in_progress = "{in_progress}{name}\n"
-    for p in node.prereqs {
+    for p in build_prereqs(node) {
         discover_recursive(g, p, mut order, mut visited, new_in_progress, mut dropped, makelevel)
     }
     (mut order).push(name)
@@ -578,7 +578,7 @@ fn prereqs_done(g: Graph, name: str, built: Map[str, int]) -> bool {
     let node = map.get(g.nodes, name) else {
         return true
     }
-    for p in node.prereqs {
+    for p in build_prereqs(node) {
         if !map.has(built, p) {
             return false
         }
@@ -857,7 +857,7 @@ fn build_goals_parallel(
                     let dep_node = map.get(g.nodes, n) else {
                         continue
                     }
-                    for p in dep_node.prereqs {
+                    for p in build_prereqs(dep_node) {
                         if p == name {
                             needed_by = n
                             break
@@ -895,7 +895,7 @@ fn build_goals_parallel(
                 continue
             }
             var prereq_failed = false
-            for p in node.prereqs {
+            for p in build_prereqs(node) {
                 if map.has(failed, p) {
                     prereq_failed = true
                     break

@@ -848,7 +848,7 @@ fn remake_blocked(g: Graph, name: str, depth: int) -> bool {
     let node = map.get(g.nodes, name) else {
         return !fs.exists(name)
     }
-    for p in node.prereqs {
+    for p in build_prereqs(node) {
         if remake_blocked(g, p, depth + 1) {
             return true
         }

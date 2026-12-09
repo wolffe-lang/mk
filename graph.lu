@@ -30,6 +30,7 @@ use std.map
 struct Node {
     name: str,
     prereqs: List[str],
+    order_only: List[str],
     recipe: List[str],
     first_recipe_line: int,
     line: int,
@@ -55,6 +56,7 @@ fn add_node(
     mut g: Graph,
     name: str,
     prereqs: List[str],
+    order_only: List[str],
     recipe: List[str],
     first_recipe_line: int,
     line: int,
@@ -66,15 +68,23 @@ fn add_node(
         let existing = map.get(g.nodes, name) else {
             return
         }
-        var merged = existing.prereqs
-        for p in prereqs {
+        // A rule with a recipe contributes its prerequisites first.
+        var merged = if recipe.len > 0 { copy prereqs } else { copy existing.prereqs }
+        let tail = if recipe.len > 0 { existing.prereqs } else { prereqs }
+        for p in tail {
             (mut merged).push(p)
+        }
+        var ordered = if recipe.len > 0 { copy order_only } else { copy existing.order_only }
+        let order_tail = if recipe.len > 0 { existing.order_only } else { order_only }
+        for p in order_tail {
+            (mut ordered).push(p)
         }
         // If both have recipes, the second wins (the reader warned when it read it)
         if existing.recipe.len > 0 && recipe.len > 0 {
             map.set(mut g.nodes, name, Node {
                 name: name,
                 prereqs: merged,
+                order_only: ordered,
                 recipe: recipe,
                 first_recipe_line: first_recipe_line,
                 line: line,
@@ -84,6 +94,7 @@ fn add_node(
             map.set(mut g.nodes, name, Node {
                 name: name,
                 prereqs: merged,
+                order_only: ordered,
                 recipe: recipe,
                 first_recipe_line: first_recipe_line,
                 line: line,
@@ -93,6 +104,7 @@ fn add_node(
             map.set(mut g.nodes, name, Node {
                 name: name,
                 prereqs: merged,
+                order_only: ordered,
                 recipe: existing.recipe,
                 first_recipe_line: existing.first_recipe_line,
                 line: existing.line,
@@ -104,12 +116,35 @@ fn add_node(
         map.set(mut g.nodes, name, Node {
             name: name,
             prereqs: prereqs,
+            order_only: order_only,
             recipe: recipe,
             first_recipe_line: first_recipe_line,
             line: line,
             is_phony: is_phony,
         })
     }
+}
+
+/// Whether a prerequisite list already includes a name.
+fn has_prereq(prereqs: List[str], name: str) -> bool {
+    for p in prereqs {
+        if p == name {
+            return true
+        }
+    }
+    false
+}
+
+/// Both dependency classes are built before their target, normal ones first.
+/// A normal dependency wins if the same name also occurs after the pipe.
+fn build_prereqs(node: Node) -> List[str] {
+    var result = copy node.prereqs
+    for p in node.order_only {
+        if !has_prereq(node.prereqs, p) {
+            (mut result).push(p)
+        }
+    }
+    result
 }
 
 /// Check if a target is out of date.
@@ -235,6 +270,7 @@ fn build_graph(db: Database, v: Vars, makefile: str) -> Graph ! {
                 mut g,
                 target,
                 r.prereqs,
+                r.order_only,
                 r.recipe,
                 r.first_recipe_line,
                 r.line,

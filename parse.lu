@@ -20,6 +20,7 @@ struct Assignment {
 struct Rule {
     targets: List[str],
     prereqs: List[str],
+    order_only: List[str],
     recipe: List[str],
     first_recipe_line: int,
     line: int,
@@ -428,10 +429,6 @@ fn check_refusal(line: str) -> str {
     if special_refusal.len > 0 {
         return special_refusal
     }
-    // Order-only prerequisites: |
-    if line.contains("|") {
-        return "order-only prerequisites are not supported"
-    }
     // Double-colon rules: ::
     if line.contains("::") {
         return "double-colon rules are not supported"
@@ -562,15 +559,18 @@ fn parse_rule(line: str, line_num: int) -> Rule ! {none} {
     // Parse targets (space-separated, respecting $(…) boundaries)
     let targets = split_on_whitespace(targets_str)
 
-    // Parse prerequisites (space-separated, respecting $(…) boundaries)
-    var prereqs = List[str]()
-    if prereqs_str.len > 0 {
-        prereqs = split_on_whitespace(prereqs_str)
-    }
+    // The first pipe separates the lists, including one produced by expansion.
+    // Further pipes are prerequisite names, as in GNU make.
+    let pipe = prereqs_str.find("|") else -1
+    let normal = if pipe < 0 { prereqs_str } else { prereqs_str[0..pipe] }
+    let ordered = if pipe < 0 { "" } else { prereqs_str[pipe + 1..] }
+    let prereqs = split_on_whitespace(normal)
+    let order_only = split_on_whitespace(ordered)
 
     return Rule {
         targets: targets,
         prereqs: prereqs,
+        order_only: order_only,
         recipe: List[str](),
         first_recipe_line: 0,
         line: line_num,
@@ -959,6 +959,7 @@ fn parse_lines(
     var current_rule = Rule {
         targets: List[str](),
         prereqs: List[str](),
+        order_only: List[str](),
         recipe: List[str](),
         first_recipe_line: 0,
         line: 0,
@@ -2010,7 +2011,10 @@ fn print_database(db: Database, v: Vars, makefile: str) -> !int {
     print("# Rules")
     for r in db.rules {
         let targets = str.join(" ", r.targets)
-        let prereqs = str.join(" ", r.prereqs)
+        var prereqs = str.join(" ", r.prereqs)
+        if r.order_only.len > 0 {
+            prereqs = prereqs + " | " + str.join(" ", r.order_only)
+        }
         if prereqs.len > 0 {
             print("{targets}: {prereqs}")
         } else {

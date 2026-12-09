@@ -10,6 +10,7 @@ fn parse_rule_ok(line: str, n: int) -> Rule {
     parse_rule(line, n) else Rule {
         targets: List[str](),
         prereqs: List[str](),
+        order_only: List[str](),
         recipe: List[str](),
         first_recipe_line: 0,
         line: 0,
@@ -105,7 +106,19 @@ fn test_check_refusal_suffixes() {
 }
 
 fn test_check_refusal_order_only() {
-    assert(check_refusal("all | clean: prog").len > 0, "order-only refused")
+    assert(check_refusal("all: prog | clean").len == 0, "order-only accepted")
+    let r = parse_rule_ok("all:prog|clean", 1)
+    assert(r.prereqs.len == 1 && r.prereqs[0] == "prog", "normal")
+    assert(r.order_only.len == 1 && r.order_only[0] == "clean", "order-only")
+}
+
+fn test_order_only_lists() {
+    let empty = parse_rule_ok("all: |", 1)
+    assert(empty.prereqs.len == 0 && empty.order_only.len == 0, "empty lists")
+    let r = parse_rule_ok("all: a a | a b |", 2)
+    assert(r.prereqs.len == 2 && r.order_only.len == 3, "keep the two lists")
+    assert(r.order_only[2] == "|", "a second pipe is a prerequisite")
+    assert(check_refusal("X = a|b").len == 0, "a pipe in a value is accepted")
 }
 
 fn test_check_refusal_double_colon() {
