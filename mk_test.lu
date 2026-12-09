@@ -121,6 +121,32 @@ fn test_order_only_lists() {
     assert(check_refusal("X = a|b").len == 0, "a pipe in a value is accepted")
 }
 
+fn test_automatic_expansion() {
+    var v = new_vars()
+    set_var(mut v, "@", "dir/a.o", "=immediate", 1)
+    assert((expand(v, "[$@] [$(@D)] [$(@F)]", 1) else "error") == "[dir/a.o] [dir] [a.o]", "forms")
+    assert((expand(v, "$$@", 1) else "error") == "$@", "one expansion only")
+    assert(!is_automatic_name("|D") && !is_automatic_name("|F"), "no order-only forms")
+}
+
+fn test_explicit_stems() {
+    assert(explicit_stem("dir/a.o") == "dir/a", "default suffix")
+    assert(explicit_stem("dir/a.c.o") == "dir/a.c", "last suffix")
+    assert(explicit_stem("x.txt").len == 0, "unknown suffix")
+    assert(explicit_stem("x").len == 0, "no suffix")
+}
+
+fn test_restore_automatic_bindings() {
+    let old = new_vars()
+    var rv = copy old
+    set_var(mut rv, "@", "local", "=immediate", 1)
+    set_var(mut rv, "SAVED", "kept", "=immediate", 1)
+    restore_target_vars(mut rv, old)
+    assert(!var_defined(rv, "@"), "target binding does not leak")
+    assert(var_value(rv, "SAVED") == "kept", "other definitions survive")
+    assert(var_defined(rv, "@D"), "recursive defaults survive")
+}
+
 fn test_check_refusal_double_colon() {
     assert(check_refusal("prog:: a.o").len > 0, "double-colon refused")
 }

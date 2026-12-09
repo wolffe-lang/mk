@@ -56,7 +56,7 @@ struct Vars {
 
 /// Create a new empty variable table.
 fn new_vars() -> Vars {
-    Vars {
+    var v = Vars {
         table: Map[str, Var](),
         export_all: false,
         unexported: List[str](),
@@ -67,6 +67,18 @@ fn new_vars() -> Vars {
         evaluated: new_database(),
         commands_started: 0,
         recipes: Map[str, str](),
+    }
+    init_auto_forms(mut v)
+    v
+}
+
+/// GNU make's fourteen recursive automatic defaults (there are no |D/|F).
+fn init_auto_forms(mut v: Vars) {
+    for n in split_words("@ % ^ * + ? <") {
+        let d = "$(patsubst %/,%,$(dir $" + n + "))"
+        let f = "$(notdir $" + n + ")"
+        map.set(mut v.table, n + "D", make_var(d, "=", 0, false, "automatic"))
+        map.set(mut v.table, n + "F", make_var(f, "=", 0, false, "automatic"))
     }
 }
 
@@ -280,7 +292,10 @@ fn is_automatic_name(name: str) -> bool {
             name == "+" ||
             name == "|"
     }
-    name.len == 2 && is_automatic_name(name[0..1]) && (name[1..2] == "D" || name[1..2] == "F")
+    name.len == 2 &&
+        name[0..1] != "|" &&
+        is_automatic_name(name[0..1]) &&
+        (name[1..2] == "D" || name[1..2] == "F")
 }
 
 /// Whether a rule is active (the `@` automatic variable is set).
@@ -316,20 +331,47 @@ fn dedup(list: List[str]) -> List[str] {
     return result
 }
 
-/// Expand automatic variables in a string.
-fn expand_auto(
-    s: str,
-    target: str,
-    first_prereq: str,
-    all_prereqs: str,
-    newer_prereqs: str,
-) -> str {
-    var result = s
-    result = result.replace("$@", target)
-    result = result.replace("$<", first_prereq)
-    result = result.replace("$^", all_prereqs)
-    result = result.replace("$?", newer_prereqs)
-    return result
+/// An explicit rule's stem uses GNU make's default suffix list.
+fn explicit_stem(name: str) -> str {
+    let suffixes = ".out .a .ln .o .c .cc .C .cpp .p .f .F .m .r .y .l .ym .yl .s .S .mod .sym .def .h .info .dvi .tex .texinfo .texi .txinfo .w .ch .web .sh .elc .el"
+    for suffix in split_words(suffixes) {
+        if name.ends_with(suffix) {
+            return name[0..name.len - suffix.len]
+        }
+    }
+    ""
+}
+
+/// Install literal values: names containing dollars must not be expanded again.
+fn set_target_vars(mut v: Vars, g: Graph, node: Node, built: Map[str, int]) {
+    let first = if node.prereqs.len > 0 { node.prereqs[0] } else { "" }
+    var ordered = List[str]()
+    for p in dedup(node.order_only) {
+        if !has_prereq(node.prereqs, p) {
+            (mut ordered).push(p)
+        }
+    }
+    let line = node.first_recipe_line
+    map.set(mut v.table, "@", make_var(node.name, ":=", line, false, "automatic"))
+    map.set(mut v.table, "<", make_var(first, ":=", line, false, "automatic"))
+    map.set(
+        mut v.table,
+        "^",
+        make_var(str.join(" ", dedup(node.prereqs)), ":=", line, false, "automatic"),
+    )
+    let newer = str.join(" ", dedup(newer_prereqs(g, node.name, built)))
+    map.set(mut v.table, "?", make_var(newer, ":=", line, false, "automatic"))
+    map.set(mut v.table, "+", make_var(str.join(" ", node.prereqs), ":=", line, false, "automatic"))
+    map.set(mut v.table, "|", make_var(str.join(" ", ordered), ":=", line, false, "automatic"))
+    map.set(mut v.table, "*", make_var(explicit_stem(node.name), ":=", line, false, "automatic"))
+    map.set(mut v.table, "%", make_var("", ":=", line, false, "automatic"))
+}
+
+/// Keep eval effects, but do not leak a target's automatic bindings.
+fn restore_target_vars(mut v: Vars, old: Vars) {
+    for n in split_words("@ < ^ ? + | * %") {
+        restore_var(mut v, old, n)
+    }
 }
 
 /// A name the shell can hold: letters, digits and `_`, not starting with a digit.

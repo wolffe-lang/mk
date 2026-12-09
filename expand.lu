@@ -308,7 +308,7 @@ fn expand_inner(mut st: ShellStatus, mut v: Vars, s: str, visiting: str, line: i
                 continue
             }
             // $x — single character variable reference
-            if is_var_char(next) {
+            if is_var_char(next) || is_automatic_name(next) {
                 let val = expand_var(mut st, mut v, next, visiting) else |e| match e {
                     Unterminated(l, m) => return Unterminated(l, m),
                     Cycle(l, n) => return Cycle(l, n),

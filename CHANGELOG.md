@@ -4,6 +4,8 @@
 
 ### Added
 
+- The automatic variables are target-local variables: `$+` keeps normal duplicates, `$|` lists only order-only prerequisites, `$*` uses the default suffix list for explicit rules, `$%` is empty; the fourteen recursive `D`/`F` forms work in functions and `-n`/`-j` as well. Escaped dollars reach the shell without a second substitution
+
 - Order-only prerequisites (`out: normal | directory`), including a pipe from a variable and empty order-only lists: built before the target, but excluded from freshness and the normal prerequisite variables
 
 - A recipe after `;` on the rule line (`all: dep ; @echo $<`): the text after the `;` is the rule's first recipe line, its leading whitespace dropped; a `#` in it is recipe text, not a comment, and a backslash-newline in it stays for the shell. A `;` in a value (`X = a ; b`) or in a comment (`t: p # c ; d`) is not a recipe

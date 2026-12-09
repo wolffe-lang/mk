@@ -58,7 +58,7 @@ Usage: mk [-f FILE] [-C DIR] [-n] [-s] [-k] [-j [N]] [-p] [-I DIR] [-e] [NAME=VA
 | variables (append) | `CFLAGS += -g` |
 | variable reference | `$(CFLAGS)`, `${CFLAGS}` |
 | order-only prerequisites | `out: normal | directory` builds both lists before `out`; only normal prerequisites affect freshness |
-| automatic variables | `$@` `$<` `$^` `$?` |
+| automatic variables | `$@` `$<` `$^` `$?` `$+` `$|` `$*` `$%`; the fourteen `D`/`F` forms for `@ < ^ ? + * %`; explicit `$*` uses the default suffix list, `$%` is empty, and `$$@` is passed to the shell |
 | `$$` literal dollar | `$$HOME` → `$HOME` for the shell |
 | `#` comments | `# this is a comment` |
 | continuation lines | `VAR = foo \`<newline>` bar` |

@@ -169,22 +169,13 @@ fn build_target(
     if node.recipe.len == 0 {
         return BuildResult { name: name, success: true, exit_code: 0, prereq_failed: false }
     }
-    let first_prereq = if node.prereqs.len > 0 { node.prereqs[0] } else { "" }
-    let deduped = dedup(node.prereqs)
-    let all_prereqs = str.join(" ", deduped)
-    let newer = newer_prereqs(g, name, built)
-    let newer_deduped = dedup(newer)
-    let newer_prereqs_str = str.join(" ", newer_deduped)
     // gmake expands every line of a recipe before it runs the first one, so an
     // $(error …) on line 3 fires before line 1's command runs.
     var expanded_lines = List[str]()
     // The automatic variables are set in one copy of the table for the whole
     // recipe, so a $(eval …) on one line is seen by the next
     var rv = copy v
-    set_var(mut rv, "@", name, ":=", node.first_recipe_line)
-    set_var(mut rv, "<", first_prereq, ":=", node.first_recipe_line)
-    set_var(mut rv, "^", all_prereqs, ":=", node.first_recipe_line)
-    set_var(mut rv, "?", newer_prereqs_str, ":=", node.first_recipe_line)
+    set_target_vars(mut rv, g, node, built)
     var i = 0
     while i < node.recipe.len {
         let recipe_line = node.recipe[i]
@@ -220,15 +211,12 @@ fn build_target(
                 }
             },
         }
-        let final_line = expand_auto(expanded, name, first_prereq, all_prereqs, newer_prereqs_str)
+        let final_line = expanded
         (mut expanded_lines).push(final_line)
         i += 1
     }
     // What a $(eval …) set stays for the targets after this one
-    restore_var(mut rv, v, "@")
-    restore_var(mut rv, v, "<")
-    restore_var(mut rv, v, "^")
-    restore_var(mut rv, v, "?")
+    restore_target_vars(mut rv, v)
     restore_var(mut rv, v, ".SHELLSTATUS")
     v = rv
     i = 0
@@ -374,17 +362,17 @@ fn build_recursive(
     let is_ooo = is_out_of_date(g, name, built)
     if dry_run {
         if is_ooo {
-            let first_prereq = if node.prereqs.len > 0 { node.prereqs[0] } else { "" }
-            let deduped = dedup(node.prereqs)
-            let all_prereqs = str.join(" ", deduped)
-            let newer = newer_prereqs(g, name, built)
-            let newer_deduped = dedup(newer)
-            let newer_prereqs_str = str.join(" ", newer_deduped)
+            var rv = copy v
+            set_target_vars(mut rv, g, node, built)
             var ri = 0
             while ri < node.recipe.len {
                 let recipe_line = node.recipe[ri]
                 let recipe_line_num = node.first_recipe_line + ri
-                let expanded = expand_recipe(mut v, recipe_line, recipe_line_num) else |e| match e {
+                let expanded = expand_recipe(
+                    mut rv,
+                    recipe_line,
+                    recipe_line_num,
+                ) else |e| match e {
                     Unterminated(l, m) => {
                         eprint("{makefile}:{l}: *** {m}.  Stop.")
                         return BuildResult {
@@ -415,13 +403,7 @@ fn build_recursive(
                         }
                     },
                 }
-                let final_line = expand_auto(
-                    expanded,
-                    name,
-                    first_prereq,
-                    all_prereqs,
-                    newer_prereqs_str,
-                )
+                let final_line = expanded
                 var line = final_line
                 let (stripped, is_silent, _ignore, always_run) = strip_prefixes(line)
                 // Under -n, print the command line with prefixes stripped.
@@ -429,7 +411,7 @@ fn build_recursive(
                 // a line that expands to nothing is not printed.
                 if (!silent || dry_run) && stripped.len > 0 {
                     print(stripped)
-                    v.commands_started += 1
+                    rv.commands_started += 1
                     // If the line ends with \, gmake prints an extra newline
                     // (the continuation to the next line, which is empty at EOF)
                     if dry_run && stripped.ends_with("\\") {
@@ -466,6 +448,8 @@ fn build_recursive(
                 }
                 ri += 1
             }
+            restore_target_vars(mut rv, v)
+            v = rv
             map.set(mut built, name, 1)
         }
         return BuildResult { name: name, success: true, exit_code: 0, prereq_failed: false }
@@ -946,18 +930,14 @@ fn build_goals_parallel(
             }
             // Dry run: print the recipes and do not run anything
             if dry_run {
-                let first_prereq = if node.prereqs.len > 0 { node.prereqs[0] } else { "" }
-                let deduped = dedup(node.prereqs)
-                let all_prereqs = str.join(" ", deduped)
-                let newer = newer_prereqs(g, name, built)
-                let newer_deduped = dedup(newer)
-                let newer_prereqs_str = str.join(" ", newer_deduped)
+                var rv = copy v
+                set_target_vars(mut rv, g, node, built)
                 var ri = 0
                 while ri < node.recipe.len {
                     let recipe_line = node.recipe[ri]
                     let recipe_line_num = node.first_recipe_line + ri
                     let expanded = expand_recipe(
-                        mut v,
+                        mut rv,
                         recipe_line,
                         recipe_line_num,
                     ) else |e| match e {
@@ -976,13 +956,7 @@ fn build_goals_parallel(
                             return 2
                         },
                     }
-                    let final_line = expand_auto(
-                        expanded,
-                        name,
-                        first_prereq,
-                        all_prereqs,
-                        newer_prereqs_str,
-                    )
+                    let final_line = expanded
                     var line = final_line
                     let (stripped, is_silent, _ignore, always_run) = strip_prefixes(line)
                     // Under -n, print the command line with prefixes stripped.
@@ -1017,6 +991,8 @@ fn build_goals_parallel(
                     }
                     ri += 1
                 }
+                restore_target_vars(mut rv, v)
+                v = rv
                 map.set(mut started, name, 1)
                 map.set(mut built, name, 1)
                 // A goal under which nothing was printed says so
@@ -1029,12 +1005,8 @@ fn build_goals_parallel(
                 continue
             }
             // Build the target — launch as a background process
-            let first_prereq = if node.prereqs.len > 0 { node.prereqs[0] } else { "" }
-            let deduped = dedup(node.prereqs)
-            let all_prereqs = str.join(" ", deduped)
-            let newer = newer_prereqs(g, name, built)
-            let newer_deduped = dedup(newer)
-            let newer_prereqs_str = str.join(" ", newer_deduped)
+            var rv = copy v
+            set_target_vars(mut rv, g, node, built)
             // Build a script: set -e first; for each line, a printf of the line (unless @ or -s),
             // then the line alone inside ( : ... ) so a comment, a cd or a continuation stays
             // inside its own subshell; a - line gets || echo "mk: [Makefile:LINE: NAME] Error $? (ignored)" >&2.
@@ -1043,7 +1015,11 @@ fn build_goals_parallel(
             while ri < node.recipe.len {
                 let recipe_line = node.recipe[ri]
                 let recipe_line_num = node.first_recipe_line + ri
-                let expanded = expand_recipe(mut v, recipe_line, recipe_line_num) else |e| match e {
+                let expanded = expand_recipe(
+                    mut rv,
+                    recipe_line,
+                    recipe_line_num,
+                ) else |e| match e {
                     Unterminated(l, m) => {
                         eprint("{makefile}:{l}: *** {m}.  Stop.")
                         return 2
@@ -1059,13 +1035,7 @@ fn build_goals_parallel(
                         return 2
                     },
                 }
-                let final_line = expand_auto(
-                    expanded,
-                    name,
-                    first_prereq,
-                    all_prereqs,
-                    newer_prereqs_str,
-                )
+                let final_line = expanded
                 var line = final_line
                 let (stripped, is_silent, ignore_errors, _always) = strip_prefixes(line)
                 line = stripped
@@ -1107,6 +1077,8 @@ fn build_goals_parallel(
                 }
                 ri += 1
             }
+            restore_target_vars(mut rv, v)
+            v = rv
             if combined.len == 0 {
                 // An empty recipe runs nothing: the target counts as remade, and a
                 // goal under which no command ran says so
