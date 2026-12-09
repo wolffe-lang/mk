@@ -1,0 +1,2 @@
+all: | absent
+	@echo WRONG

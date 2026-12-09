@@ -1,0 +1,27 @@
+basic -f basic.mk
+empty -f empty.mk
+only -f only.mk
+adjacent -f adjacent.mk
+variable -f variable.mk
+value -f value.mk
+recipe-pipe -f recipe-pipe.mk
+second-pipe -f second-pipe.mk
+literal-second-pipe -f literal-second-pipe.mk
+normal-wins -f normal-wins.mk
+merge-order-normal -f merge-order-normal.mk
+merge-normal-order -f merge-normal-order.mk
+merge-orders -f merge-orders.mk
+newer-order -f newer-order.mk
+phony-order -f phony-order.mk
+missing-after-order -f missing-after-order.mk
+missing-rule -f missing-rule.mk
+order-fails -f order-fails.mk
+keep-going -f keep-going.mk -k
+chain -f chain.mk
+cycle -f cycle.mk
+no-recipe -f no-recipe.mk
+dry -f dry.mk -n
+parallel -f parallel.mk -j 2
+parallel-dry -f parallel-dry.mk -n -j 2
+parallel-newer -f parallel-newer.mk -j 2
+parallel-missing -f parallel-missing.mk -j 2
