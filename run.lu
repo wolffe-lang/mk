@@ -240,7 +240,7 @@ fn build_target(
             // Only run the shell if the line is not empty
             if shell_line.len > 0 {
                 v.commands_started += 1
-                let cmd = process.command("/bin/sh")
+                var cmd = process.command("/bin/sh")
                 process.push_arg(mut cmd, "-c")
                 process.push_arg(mut cmd, shell_line)
                 let exit_code = process.run(cmd) else |e| match e {
@@ -422,7 +422,7 @@ fn build_recursive(
                     // + prefix or $(MAKE)/${MAKE}: run even under -n
                     let shell_line = recipe_for_shell(stripped)
                     if shell_line.len > 0 {
-                        let cmd = process.command("/bin/sh")
+                        var cmd = process.command("/bin/sh")
                         process.push_arg(mut cmd, "-c")
                         process.push_arg(mut cmd, shell_line)
                         let exit_code = process.run(cmd) else |e| match e {
@@ -748,7 +748,7 @@ fn build_goals_parallel(
                 if !keep_going {
                     // Kill remaining children
                     while in_flight.len > 0 {
-                        let f = (mut in_flight).pop() else { break }
+                        var f = (mut in_flight).pop() else { break }
                         process.kill(mut f.child) else |_| {}
                     }
                     return 2
@@ -799,7 +799,7 @@ fn build_goals_parallel(
                 if !keep_going {
                     // Kill remaining children
                     while in_flight.len > 0 {
-                        let f = (mut in_flight).pop() else { break }
+                        var f = (mut in_flight).pop() else { break }
                         process.kill(mut f.child) else |_| {}
                     }
                     return 2
@@ -871,7 +871,7 @@ fn build_goals_parallel(
                 done += 1
                 if !keep_going {
                     while in_flight.len > 0 {
-                        let f = (mut in_flight).pop() else { break }
+                        var f = (mut in_flight).pop() else { break }
                         process.kill(mut f.child) else |_| {}
                     }
                     return 2
@@ -892,7 +892,7 @@ fn build_goals_parallel(
                 done += 1
                 if !keep_going {
                     while in_flight.len > 0 {
-                        let f = (mut in_flight).pop() else { break }
+                        var f = (mut in_flight).pop() else { break }
                         process.kill(mut f.child) else |_| {}
                     }
                     return 2
@@ -970,7 +970,7 @@ fn build_goals_parallel(
                         // + prefix or $(MAKE)/${MAKE}: run even under -n
                         let shell_line = recipe_for_shell(stripped)
                         if shell_line.len > 0 {
-                            let cmd = process.command("/bin/sh")
+                            var cmd = process.command("/bin/sh")
                             process.push_arg(mut cmd, "-c")
                             process.push_arg(mut cmd, shell_line)
                             let exit_code = process.run(cmd) else |e| match e {
@@ -1092,7 +1092,7 @@ fn build_goals_parallel(
                 done += 1
                 continue
             }
-            let cmd = process.command("/bin/sh")
+            var cmd = process.command("/bin/sh")
             process.push_arg(mut cmd, "-c")
             process.push_arg(mut cmd, combined)
             let child = process.start(cmd) else |e| match e {

@@ -389,10 +389,10 @@ fn sort_unique(words: List[str]) -> List[str] {
 /// other newline turned into a space, and its exit status. The child's
 /// standard error is this program's.
 fn shell_output(cmd: str) -> (str, int) {
-    let p = process.pipe() else |e| match e {
+    var p = process.pipe() else |e| match e {
         io => return ("", 127),
     }
-    let c = process.command("/bin/sh")
+    var c = process.command("/bin/sh")
     process.push_arg(mut c, "-c")
     process.push_arg(mut c, cmd)
     process.set_stdout(mut c, p.write)

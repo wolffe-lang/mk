@@ -771,7 +771,7 @@ fn main() -> !int {
         print_flags(f)
         return 0
     }
-    let f = parse_flags(args) else |e| match e {
+    var f = parse_flags(args) else |e| match e {
         help => {
             print_usage()
             return 0
