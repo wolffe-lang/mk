@@ -1,0 +1,1 @@
+all: ; @echo '[$(origin @D)] [$(flavor @D)] [$(value @D)] [$(origin %)] [$(flavor %)]'

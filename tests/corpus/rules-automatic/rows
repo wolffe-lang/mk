@@ -1,0 +1,26 @@
+characters -f characters.mk
+parentheses -f parentheses.mk
+forms -f forms.mk
+undefined-order-forms -f undefined-order-forms.mk
+normal-dominance -f normal-dominance.mk
+merge-order-dedup -f merge-order-dedup.mk
+first-recipe-prereq -f first-recipe-prereq.mk
+only-order -f only-order.mk
+dollars -f dollars.mk
+dollars-dry -f dollars-dry.mk -n
+functions -f functions.mk
+nested -f nested.mk
+defined -f defined.mk
+outside -f outside.mk
+restore -f restore.mk
+newer-dedup -f newer-dedup.mk
+suffix-o -f suffix-o.mk
+suffix-txt -f suffix-txt.mk
+suffix-chain -f suffix-chain.mk
+suffix-empty -f suffix-empty.mk
+dry -f dry.mk -n
+parallel -f parallel.mk -j 2
+parallel-dry -f parallel-dry.mk -n -j 2
+eval-local -f eval-local.mk
+dollar-target -f dollar-target.mk
+suffix-list -f suffix-list.mk
