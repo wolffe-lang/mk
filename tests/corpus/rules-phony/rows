@@ -1,0 +1,21 @@
+basic -f basic.mk
+after -f after.mk
+many -f many.mk
+twice -f twice.mk
+variable -f variable.mk
+automatic -f automatic.mk
+goal -f goal.mk force
+goal-only -f goal-only.mk force
+two-goals -f two-goals.mk all force
+newer -f newer.mk
+file-exists -f file-exists.mk
+order-only -f order-only.mk
+order-only-missing -f order-only-missing.mk
+dry -f dry.mk -n
+parallel -f parallel.mk -j 2
+parallel-newer -f parallel-newer.mk -j 2
+keep-going -f keep-going.mk -k
+chain -f chain.mk
+only -f only.mk
+default-first -f default-first.mk
+rule-file-exists -f rule-file-exists.mk
