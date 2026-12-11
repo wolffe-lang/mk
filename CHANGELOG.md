@@ -32,6 +32,8 @@
 - Under a bare `export`, under `.EXPORT_ALL_VARIABLES` and from the command line, only a name the shell can hold (letters, digits and `_`, not starting with a digit) is exported, as gmake does; `.X`, `A-B` or `1AB` is exported only by `export NAME` (mk exported every name)
 - `.DEFAULT_GOAL` is set when the first rule is read, to its first target that does not start with `.` (one with a `/` may), as a simple variable of origin `file` (empty before, unless the command line set it, and never over the command line's value), and set again by the next rule after it is emptied; with no goal named, an empty `.DEFAULT_GOAL` is `No targets` (mk set it after reading every line and fell back to the first target, `.hidden` included)
 
+- A name `.PHONY` declares is a target even without a rule of its own, as in gmake: `.PHONY: force` then `all: force` builds `all` (mk said `No rule to make target 'force', needed by 'all'`), `mk force` says `Nothing to be done for 'force'.`, and a phony prerequisite is always newer, so `out: force` remakes `out` and `$?` is `force` even when an older file named `force` exists
+
 ## 0.4.0 (2026-10-30)
 
 ### Added

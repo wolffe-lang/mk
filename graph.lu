@@ -41,6 +41,7 @@ struct Node {
 struct Graph {
     nodes: Map[str, Node],
     order: List[str],
+    phony: Map[str, int],
 }
 
 /// Create a new empty graph.
@@ -48,6 +49,7 @@ fn new_graph() -> Graph {
     Graph {
         nodes: Map[str, Node](),
         order: List[str](),
+        phony: Map[str, int](),
     }
 }
 
@@ -147,6 +149,12 @@ fn build_prereqs(node: Node) -> List[str] {
     result
 }
 
+/// Whether NAME is a .PHONY target, declared with or without a rule. A phony
+/// prerequisite is always newer than its target, whatever file has its name.
+fn is_phony_target(g: Graph, name: str) -> bool {
+    map.has(g.phony, name)
+}
+
 /// Check if a target is out of date.
 fn is_out_of_date(g: Graph, name: str, built: Map[str, int]) -> bool {
     let node = map.get(g.nodes, name) else {
@@ -158,7 +166,7 @@ fn is_out_of_date(g: Graph, name: str, built: Map[str, int]) -> bool {
     if node.recipe.len == 0 {
         // Check if all prerequisites exist and are up to date
         for p in node.prereqs {
-            if !fs.exists(p) {
+            if !fs.exists(p) || is_phony_target(g, p) {
                 return true
             }
             // If a prerequisite was rebuilt in this run (value > 0), the target is out of date
@@ -197,7 +205,7 @@ fn is_out_of_date(g: Graph, name: str, built: Map[str, int]) -> bool {
         }
         // A prerequisite that does not exist once its rule ran (FORCE, with no
         // recipe and no prerequisites, or a recipe that made no file) is newer
-        if !fs.exists(p) {
+        if !fs.exists(p) || is_phony_target(g, p) {
             return true
         }
         let prereq_mtime = fs.stat(p) else {
@@ -239,7 +247,7 @@ fn newer_prereqs(g: Graph, name: str, built: Map[str, int]) -> List[str] {
             continue
         }
         // A prerequisite that does not exist is newer: it is in $?
-        if !fs.exists(p) {
+        if !fs.exists(p) || is_phony_target(g, p) {
             (mut result).push(p)
             continue
         }
@@ -261,11 +269,10 @@ fn build_graph(db: Database, v: Vars, makefile: str) -> Graph ! {
     Refuse(int, str),
 } {
     var g = new_graph()
-    // Build a set of phony names
-    var phony_set = Map[str, int]()
+    // The set of phony names
     for p in db.phonies {
         for n in p.names {
-            map.set(mut phony_set, n, 1)
+            map.set(mut g.phony, n, 1)
         }
     }
     // Add rules
@@ -279,9 +286,26 @@ fn build_graph(db: Database, v: Vars, makefile: str) -> Graph ! {
                 r.recipe,
                 r.first_recipe_line,
                 r.line,
-                map.has(phony_set, target),
+                map.has(g.phony, target),
                 makefile,
             )
+        }
+    }
+    // A name .PHONY declares is a target even without a rule of its own. It is
+    // never the default goal, so it stays out of the order.
+    for p in db.phonies {
+        for n in p.names {
+            if !map.has(g.nodes, n) {
+                map.set(mut g.nodes, n, Node {
+                    name: n,
+                    prereqs: List[str](),
+                    order_only: List[str](),
+                    recipe: List[str](),
+                    first_recipe_line: 0,
+                    line: p.line,
+                    is_phony: true,
+                })
+            }
         }
     }
     return g

@@ -1111,6 +1111,17 @@ fn test_shell_name() {
     assert(!shell_name("1AB") && !shell_name(""), "a digit first, or nothing")
 }
 
+fn test_bare_phony_target() {
+    var db = new_database()
+    (mut db.rules).push(parse_rule_ok("all: force", 2))
+    (mut db.phonies).push(parse_phony_ok(".PHONY: force", 1))
+    let g = build_graph(db, new_vars(), "f.mk") else new_graph()
+    assert(is_phony_target(g, "force"), "a bare .PHONY name is a phony target")
+    assert(!is_phony_target(g, "all"), "a rule's own target is not")
+    assert(g.order.len == 1 && g.order[0] == "all", "it is never the default goal")
+    assert(goal_message(g, "force", 0) == "mk: Nothing to be done for 'force'.", "as a goal")
+}
+
 fn test_default_goal_read() {
     var v = new_vars()
     let empty = Map[str, int]()
