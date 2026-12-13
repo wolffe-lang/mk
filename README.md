@@ -57,6 +57,7 @@ Usage: mk [-f FILE] [-C DIR] [-n] [-s] [-k] [-j [N]] [-p] [-I DIR] [-e] [NAME=VA
 | variables (conditional) | `DEBUG ?= 0` |
 | variables (append) | `CFLAGS += -g` |
 | variable reference | `$(CFLAGS)`, `${CFLAGS}` |
+| recursive make | `$(MAKE)` defaults to the invocation name; relative paths use the directory before `-C` |
 | order-only prerequisites | `out: normal | directory` builds both lists before `out`; only normal prerequisites affect freshness |
 | automatic variables | `$@` `$<` `$^` `$?` `$+` `$|` `$*` `$%`; the fourteen `D`/`F` forms for `@ < ^ ? + * %`; explicit `$*` uses the default suffix list, `$%` is empty, and `$$@` is passed to the shell |
 | `$$` literal dollar | `$$HOME` → `$HOME` for the shell |
@@ -127,8 +128,6 @@ A prerequisite with no rule that does not exist is an error:
 
 - Usage errors print `mk`'s own option list, not GNU make's (`gmake -x` prints 50 lines
   of options; `mk -x` prints its usage; the first line agrees and the E1 row checks it)
-- `$(MAKE)` expands to the literal `mk` (gmake prints its absolute path); this changes
-  when mk reads its own path with `env_arg0()` (in wolf since 0.2.36)
 - `$(eval …)` in an `ifeq`/`ifdef` condition runs on a copy of the variables, so what it
   defines does not reach the makefile
 
@@ -142,8 +141,9 @@ A prerequisite with no rule that does not exist is an error:
 
 ```
 wolf build main.lu -o mk
-wolf test .              # 88 unit tests
-./test.sh                # 335 rows against GNU make
+wolf test .              # unit tests
+./test.sh                # corpus tests against GNU make
+bash tests/b1.sh         # self-test of the B1 tree comparison
 wolf fmt --check *.lu
 ```
 
@@ -151,17 +151,17 @@ wolf fmt --check *.lu
 GNU `gmake` on the same Makefile. A row passes when the two tools agree on the observable
 behaviour (output, exit status and the files written). The oracle is GNU make 4.4.1 beside it.
 
-Each corpus directory but `refuse` carries a `rows` file (one row per line; the first word
+Most corpus directories carry a `rows` file (one row per line; the first word
 is the row name, the rest are the arguments). A name starting with `again` compares the
 second run of each tool. A copy is cleaned to the directory's git-tracked files. The
 harness finds every `tests/corpus/*/rows` and feeds them into the matrix.
 
-The 335 rows cover 62 directories. 295 are R rows, every line of 60 `rows` files compared
-by `same_as_make`; the other 40 are fixed kinds: N1 (dry-run output), B1 (files after
+Most rows compare the tools with `same_as_make`. The fixed kinds include: N1 (dry-run output), B1 (files after
 build) and B2 (second run) on 8 directories each, B3 (build from a subset) on 5, F1
 (failure with `-k`), M1 (missing target), C1 (cycle), J1 (wide build), J2 (diamond with
 `-j`), R1 (refusals) and RJ (refusals under `-j`) on `refuse`, P1 (print database), E1
-(usage errors), VR (`--version` names the `VERSION` file and the wolf the gates run with)
+(usage errors), VR (`--version` names the `VERSION` file and the wolf the gates run with),
+and MAKE-relative and MAKE-absolute (recursive recipes with no `mk` on `PATH`)
 and D1 (the `divergences` row: mk's answer, not gmake's).
 
 ## Measured numbers
@@ -183,7 +183,7 @@ Machine: Apple M5 Pro, macOS, wolf 0.2.34. Date: 2026-10-23.
 | `graph.lu` | Dependency graph, DFS, cycle detection, out-of-date decision |
 | `run.lu` | Scheduler: serial and parallel execution, `-n`/`-s`/`-k` |
 | `mk_test.lu` | Unit tests for the parser and variable flavours |
-| `test.sh` | Corpus tests against GNU make (335 rows) |
+| `test.sh` | Corpus tests against GNU make |
 | `SPEC.md` | The original specification (the prompt that built this) |
 | `CHANGELOG.md` | Version history |
 | `README.md` | this file |

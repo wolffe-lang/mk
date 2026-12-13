@@ -396,7 +396,7 @@ fn merge_env_flags(mut f: Flags) {
     }
 }
 
-fn run(mut f: Flags) -> int {
+fn run(mut f: Flags, make_default: str) -> int {
     // Merge MAKEFLAGS from the environment (for sub-makes)
     merge_env_flags(mut f)
     // First, collect CLI override names
@@ -440,7 +440,7 @@ fn run(mut f: Flags) -> int {
             set_var_origin(mut v, "MAKE", value, "=", 0, origin)
             set_var_exported(mut v, "MAKE", true)
         } else {
-            set_var_origin(mut v, "MAKE", "mk", "=", 0, "default")
+            set_var_origin(mut v, "MAKE", make_default, "=", 0, "default")
         }
     }
     // CURDIR: the working directory after -C (the physical path, symlinks resolved)
@@ -742,6 +742,22 @@ fn run(mut f: Flags) -> int {
     return exit_code
 }
 
+/// Keep the name used to invoke mk. Resolve a relative path against the
+/// starting directory, so recursive recipes can still use it after -C.
+fn make_invocation() -> str {
+    let invoked = env_arg0()
+    if invoked.len == 0 {
+        return "mk"
+    }
+    if invoked.starts_with("/") || !invoked.contains("/") {
+        return invoked
+    }
+    let start = env.cwd() else |_| {
+        return invoked
+    }
+    "{start}/{invoked}"
+}
+
 fn main() -> !int {
     let args = env.args()
     var debug = false
@@ -806,6 +822,7 @@ fn main() -> !int {
             return 2
         },
     }
+    let make_default = make_invocation()
     // Change directory if -C is used. If it fails, print the error and exit 2.
     var abs_dir = ""
     // Read MAKELEVEL from the environment (for the [N] prefix)
@@ -841,7 +858,7 @@ fn main() -> !int {
         abs_dir = env.cwd() else |_| f.dir
         print("{mk_prefix(level)} Entering directory '{abs_dir}'")
     }
-    let status = run(mut f)
+    let status = run(mut f, make_default)
     // Print "Leaving directory" if -C was used
     if f.dir.len > 0 {
         print("{mk_prefix(level)} Leaving directory '{abs_dir}'")

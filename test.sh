@@ -102,7 +102,9 @@ done
 MATRIX="$MATRIX
 RJ refuse
 E1 wide
-VR wide"
+VR wide
+MAKE-relative recursion-path
+MAKE-absolute recursion-path"
 
 # The harness self-test drives only the post-build comparison rows.
 if [ "${1:-}" = "--b1-only" ]; then
@@ -116,9 +118,26 @@ OK_LINES=""
 # Normalize prefix: replace "mk:" or "gmake:" with "make:" so the comparison is fair
 # Also normalize the MAKE word (gmake/mk → MAKE) so special-variable tests compare equal
 # Strip gmake's --jobserver-auth=… from MAKEFLAGS (mk doesn't have a jobserver)
-# BSD sed has no \b; use (^|[^alnum]) and ($|[^alnum]) for word boundaries
+# BSD sed has no \b; use (^|[^alnum]) and ($|[^alnum]) for word boundaries.
+# Differential rows may show the invoked program's path. The two MAKE-path
+# rows below bypass this normalization and check the exact spelling instead.
+escape_pattern() {
+    sed -e 's/[][\\.^$*|()+?{}]/\\&/g'
+}
+MK_PATTERN=$(printf '%s\n' "$ROOT/mk" | escape_pattern)
+ORACLE_PATTERN=""
+if [[ "$ORACLE" = /* ]]; then
+    ORACLE_PATTERN=$(printf '%s\n' "$ORACLE" | escape_pattern)
+fi
 normalize() {
-    sed -E 's/^(gmake|make|mk)(\[[0-9]+\])?:/MAKE\2:/' | sed -E 's/(^|[^a-zA-Z0-9_-])(gmake|mk)($|[^a-zA-Z0-9_-])/\1MAKE\3/g' | sed -E 's/ --jobserver-auth=[^] "]*//g' | sed -E 's/:[0-9]+:/ :/'
+    local -a invocation=()
+    if [ -n "${1:-}" ]; then
+        invocation=(-e "s|$1|MAKE|g")
+    fi
+    sed -E ${invocation[@]+"${invocation[@]}"} \
+        -e 's/^(gmake|make|mk)(\[[0-9]+\])?:/MAKE\2:/' \
+        -e 's/(^|[^a-zA-Z0-9_-])(gmake|mk)($|[^a-zA-Z0-9_-])/\1MAKE\3/g' \
+        -e 's/ --jobserver-auth=[^] "]*//g' -e 's/:[0-9]+:/ :/'
 }
 
 # Clean a copy of a corpus directory
@@ -165,6 +184,7 @@ run_test() {
         RJ) test_rj "$copy" "$dir" ;;
         E1) test_e1 "$copy" "$dir" ;;
         VR) test_vr "$copy" "$dir" ;;
+        MAKE-relative|MAKE-absolute) test_make_path "$copy" "$row" "$dir" ;;
     esac
 
     # Clean up the copy
@@ -500,6 +520,38 @@ test_e1() {
     fi
 }
 
+# A recursive recipe uses the invoking binary, including after a change of directory.
+test_make_path() {
+    local copy="$1" row="$2" dir="$3" copy_real invoke want out st=0
+    copy_real=$(cd "$copy" && pwd -P)
+    cp "$MK" "$copy/mk-alias"
+    if [ "$row" = MAKE-relative ]; then
+        invoke=./mk-alias
+        want="$copy_real/$invoke"
+    else
+        invoke="$copy_real/mk-alias"
+        want="$invoke"
+    fi
+    out=$(cd "$copy" && env -i HOME="$HOME" SHELL=/bin/sh PATH=/usr/bin:/bin /bin/sh -c '
+        if command -v mk >/dev/null 2>&1; then
+            echo "mk must not be on PATH for this row" >&2
+            exit 1
+        fi
+        exec "$1" -s -C work -f outer.mk
+    ' sh "$invoke" 2>&1 </dev/null) || st=$?
+    if [ "$st" -eq 0 ] && [ "$out" = "mk: Entering directory '$copy_real/work'
+[$want] [default] [recursive]
+sub ran
+mk: Leaving directory '$copy_real/work'" ]; then
+        echo "ok $row $dir"
+        PASS=$((PASS + 1))
+    else
+        printf '  expected %s and a successful sub-make; exit %s:\n%s\n' "$want" "$st" "$out"
+        echo "FAIL: $row $dir"
+        FAIL=$((FAIL + 1))
+    fi
+}
+
 # VR: --version names the VERSION file's version and the wolf these gates run with
 test_vr() {
     local copy="$1" dir="$2"
@@ -587,13 +639,13 @@ same_as_make() {
     local a_real b_real
     a_real=$(cd "$a" && pwd -P)
     b_real=$(cd "$b" && pwd -P)
-    make_out=$(printf '%s\n' "$make_out" | sed "s|$a_real|DIR|g" | normalize)
-    mk_out=$(printf '%s\n' "$mk_out" | sed "s|$b_real|DIR|g" | normalize)
+    make_out=$(printf '%s\n' "$make_out" | sed "s|$a_real|DIR|g" | normalize "$ORACLE_PATTERN")
+    mk_out=$(printf '%s\n' "$mk_out" | sed "s|$b_real|DIR|g" | normalize "$MK_PATTERN")
     make_out=$(printf '%s\n' "$make_out" | sed -E 's/^(gmake|make):/TOOL:/' | sort)
     mk_out=$(printf '%s\n' "$mk_out" | sed -E 's/^(gmake|make|mk):/TOOL:/' | sort)
     local make_files mk_files
-    make_files=$(cd "$a" && find . -type f | sort | while read -r f; do echo "$f"; cat "$f" | sed "s|$a_real|DIR|g" | normalize; done | shasum)
-    mk_files=$(cd "$b" && find . -type f | sort | while read -r f; do echo "$f"; cat "$f" | sed "s|$b_real|DIR|g" | normalize; done | shasum)
+    make_files=$(cd "$a" && find . -type f | sort | while read -r f; do echo "$f"; cat "$f" | sed "s|$a_real|DIR|g" | normalize "$ORACLE_PATTERN"; done | shasum)
+    mk_files=$(cd "$b" && find . -type f | sort | while read -r f; do echo "$f"; cat "$f" | sed "s|$b_real|DIR|g" | normalize "$MK_PATTERN"; done | shasum)
     rm -rf "$a" "$b"
     if [ "$make_out" = "$mk_out" ] && [ "$make_st" = "$mk_st" ] && [ "$make_files" = "$mk_files" ]; then
         echo "ok $row $dir $*"
