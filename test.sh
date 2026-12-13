@@ -217,7 +217,12 @@ test_b1() {
     cp -R "$copy/." "$make_copy/"
     "$MK" -C "$copy" >/dev/null 2>&1 || mk_status=$?
     "$ORACLE" -C "$make_copy" >/dev/null 2>&1 || make_status=$?
-    if [ "$mk_status" -eq 0 ] && [ "$make_status" -eq 0 ] && diff -r "$copy" "$make_copy"; then
+    local mk_files=$(cd "$copy" && ls -1 2>/dev/null | sort)
+    local mk_bytes=$(cd "$copy" && cat * 2>/dev/null | md5)
+    local make_files=$(cd "$make_copy" && ls -1 2>/dev/null | sort)
+    local make_bytes=$(cd "$make_copy" && cat * 2>/dev/null | md5)
+    if [ "$mk_status" -eq 0 ] && [ "$make_status" -eq 0 ] &&
+       [ "$mk_files" = "$make_files" ] && [ "$mk_bytes" = "$make_bytes" ]; then
         equal=true
     fi
     rm -rf "$make_copy"
