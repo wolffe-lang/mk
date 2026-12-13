@@ -822,7 +822,7 @@ fn main() -> !int {
             return 2
         },
     }
-    let make_default = make_invocation()
+    let make_default = "mk"
     // Change directory if -C is used. If it fails, print the error and exit 2.
     var abs_dir = ""
     // Read MAKELEVEL from the environment (for the [N] prefix)
