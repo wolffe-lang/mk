@@ -1,0 +1,8 @@
+# Value, origin, flavor and recipe environment of inherited MAKE.
+make-env --env MAKE=env-make -- report
+make-env-empty --env MAKE= -- report
+make-env-e --env MAKE=env-make -- -e -f file.mk report
+make-file --env MAKE=env-make -- -f file.mk report
+make-conditional --env MAKE=env-make -- -f conditional.mk report
+make-append --env MAKE=env-make -- -f append.mk report
+make-cli --env MAKE=env-make -- -e -f file.mk MAKE=command-make report

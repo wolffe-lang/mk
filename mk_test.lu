@@ -606,6 +606,7 @@ fn test_function_value_origin_flavor() {
     set_var(mut v, "S", "simple", ":=", 1)
     set_var_origin(mut v, "C", "c", "=", 1, "cli")
     set_var_origin(mut v, "E", "e", "=", 1, "env")
+    set_var_origin(mut v, "MAKE", "mk", "=", 0, "default")
     assert((expand(v, "$(value R)", 1) else "") == "recursive $(S)", "value: the unexpanded text")
     assert((expand(v, "$(value S)", 1) else "") == "simple", "value: a simple variable")
     assert((expand(v, "[$(value nosuch)]", 1) else "") == "[]", "value: undefined is empty")

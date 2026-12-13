@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- `MAKE` from the environment is recursive and has environment origin, even when empty. A makefile assignment or a command-line value can replace it; `-e` gives the environment precedence over ordinary makefile assignments.
 - The B1 tests compare the files left by successful builds in separate directories. A failed comparison can no longer pass when `md5` is unavailable.
 - Every binding mk lends `mut` is declared `var`: the shell commands it adds arguments to, the pipe it reads, the children it kills and its parsed flags. A compiler that refuses lending a `let` binding `mut` (wolf-lang#1173) builds mk, and mk behaves as before
 - A `;` on a rule line was a prerequisite named `;` (`No rule to make target ';'`); a `|`, `::` or `%` in the recipe after it was refused as an order-only prerequisite, a double-colon rule or a pattern rule; `t:;X=1` was an assignment to a variable named `t:;X`

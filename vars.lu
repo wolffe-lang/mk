@@ -26,8 +26,8 @@ struct Var {
     flavour: str,
     line: int,
     exported: bool,
-    // Origin: "env" if the variable came from the environment, "cli" if from the command line,
-    // or "" if defined in the Makefile.
+    // Origin: "env" or "env-override" for inherited values, "cli" for
+    // command-line values, "default" for built-ins, or "" for ordinary makefile values.
     origin: str,
 }
 
@@ -176,6 +176,36 @@ fn set_var_skip(mut v: Vars, name: str, value: str, flavour: str, line: int) {
 
 /// Set a Makefile assignment; a refused construct in an immediate value is the caller's to report.
 fn set_var_checked(mut v: Vars, name: str, value: str, flavour: str, line: int) -> () ! {
+    Unterminated(int, str),
+    Refuse(int, str),
+} {
+    if name != "MAKE" {
+        store_var_checked(mut v, name, value, flavour, line)?
+        return
+    }
+    // MAKE is already in the variable table, even if it was empty in the environment.
+    let origin = var_origin(v, name)
+    if origin == "cli" || origin == "env-override" || origin == "override" {
+        return
+    }
+    if flavour == "?=" && var_defined(v, name) {
+        return
+    }
+    let exported = var_exported(v, name)
+    var op = flavour
+    if flavour == "+=" && var_defined(v, name) && var_value(v, name).len == 0 {
+        op = if var_flavour(v, name) == ":=" then ":=" else "="
+    }
+    store_var_checked(mut v, name, value, op, line)?
+    // An ordinary assignment changes the origin to file (including +=), but a
+    // variable that came in through the environment stays exported.
+    let updated = map.get(v.table, name) else {
+        return
+    }
+    map.set(mut v.table, name, make_var(updated.value, updated.flavour, updated.line, exported, ""))
+}
+
+fn store_var_checked(mut v: Vars, name: str, value: str, flavour: str, line: int) -> () ! {
     Unterminated(int, str),
     Refuse(int, str),
 } {

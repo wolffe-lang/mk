@@ -1651,7 +1651,8 @@ fn parse_lines(
                         // Merge the sub-database into the main database
                         for a in sub_db.assignments {
                             (mut db.assignments).push(a)
-                            if !map.has(cli_names, a.name) {
+                            // The included reader already applied MAKE with its origin and export state.
+                            if a.name != "MAKE" && !map.has(cli_names, a.name) {
                                 set_var_checked(
                                     mut v,
                                     a.name,
@@ -1701,18 +1702,14 @@ fn parse_lines(
         }
         // Apply the assignment to the variable table, respecting CLI overrides
         if !map.has(cli_names, assignment.name) {
-            // If env_wins is true, check if the variable is in the environment
-            if env_wins {
-                if map.has(env_names, assignment.name) {
-                    // Environment wins: use the environment value
+            // MAKE was seeded with its real origin; apply precedence from the table.
+            if assignment.name != "MAKE" && map.has(env_names, assignment.name) {
+                if env_wins {
                     let env_val = env.get(assignment.name) else ""
                     set_var_origin(mut v, assignment.name, env_val, ":=", assignment.line, "env")
                     line_num += 1
                     continue
                 }
-            }
-            // Check if the variable is in the environment (for origin tracking)
-            if map.has(env_names, assignment.name) {
                 // The variable is in the environment; use the Makefile value but mark as env origin
                 set_var_origin(
                     mut v,

@@ -175,14 +175,14 @@ fn call_function(
         if n == ".SHELLSTATUS" && st.last >= 0 {
             return "override"
         }
-        if n == "MAKE" {
-            return "default"
-        }
         if !var_defined(v, n) {
             let env_val = env.get(n) else ""
             return if env_val.len > 0 then "environment" else "undefined"
         }
         let o = var_origin(v, n)
+        if o == "default" {
+            return "default"
+        }
         if o == "automatic" {
             return "automatic"
         }

@@ -8,7 +8,9 @@
 set -euo pipefail
 
 MK="./mk"
-MAKE="${MAKE:-gmake}"
+# MAKE chooses the oracle; only explicit --env rows set it for the tools.
+ORACLE="${MAKE:-gmake}"
+unset MAKE
 CORPUS_DIR="tests/corpus"
 ROOT=$(pwd)
 
@@ -23,14 +25,14 @@ if [ ! -x "$MK" ]; then
     echo "ERROR: $MK not found or not executable"
     exit 2
 fi
-if ! command -v "$MAKE" >/dev/null 2>&1; then
-    echo "ERROR: $MAKE not found"
+if ! command -v "$ORACLE" >/dev/null 2>&1; then
+    echo "ERROR: $ORACLE not found"
     exit 2
 fi
 # Pre-flight: the oracle must be GNU Make 4.4.1
-MAKE_VERSION=$("$MAKE" --version | head -1)
+MAKE_VERSION=$("$ORACLE" --version | head -1)
 if [ "$MAKE_VERSION" != "GNU Make 4.4.1" ]; then
-    echo "ERROR: $MAKE is not GNU Make 4.4.1 (got: $MAKE_VERSION)"
+    echo "ERROR: $ORACLE is not GNU Make 4.4.1 (got: $MAKE_VERSION)"
     exit 2
 fi
 
@@ -176,7 +178,7 @@ test_n1() {
     local copy_real
     copy_real=$(cd "$copy" && pwd -P)
     local mk_out=$("$MK" -C "$copy" -n 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
-    local make_out=$("$MAKE" -C "$copy" -n 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
+    local make_out=$("$ORACLE" -C "$copy" -n 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
     if [ "$mk_out" = "$make_out" ]; then
         echo "ok N1 $dir"
         PASS=$((PASS + 1))
@@ -194,7 +196,7 @@ test_b1() {
     make_copy=$(mktemp -d)
     cp -R "$copy/." "$make_copy/"
     "$MK" -C "$copy" >/dev/null 2>&1 || mk_status=$?
-    "$MAKE" -C "$make_copy" >/dev/null 2>&1 || make_status=$?
+    "$ORACLE" -C "$make_copy" >/dev/null 2>&1 || make_status=$?
     if [ "$mk_status" -eq 0 ] && [ "$make_status" -eq 0 ] && diff -r "$copy" "$make_copy"; then
         equal=true
     fi
@@ -259,9 +261,9 @@ test_b3() {
     touch -d "2026-10-22 19:00:00" "$copy/$source"
     local mk_out=$("$MK" -C "$copy" -n 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
     clean_copy "$copy" "$dir"
-    "$MAKE" -C "$copy" >/dev/null 2>&1 || true
+    "$ORACLE" -C "$copy" >/dev/null 2>&1 || true
     touch -d "2026-10-22 19:00:00" "$copy/$source"
-    local make_out=$("$MAKE" -C "$copy" -n 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
+    local make_out=$("$ORACLE" -C "$copy" -n 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
     if [ "$mk_out" = "$make_out" ]; then
         echo "ok B3 $dir"
         PASS=$((PASS + 1))
@@ -278,16 +280,16 @@ test_f1() {
     local mk_exit=0
     "$MK" -C "$copy" >/dev/null 2>&1 || mk_exit=$?
     local make_exit=0
-    "$MAKE" -C "$copy" >/dev/null 2>&1 || make_exit=$?
+    "$ORACLE" -C "$copy" >/dev/null 2>&1 || make_exit=$?
     if [ "$mk_exit" -eq 2 ] && [ "$make_exit" -eq 2 ]; then
         local mk_err=$("$MK" -C "$copy" 2>&1)
-        local make_err=$("$MAKE" -C "$copy" 2>&1)
+        local make_err=$("$ORACLE" -C "$copy" 2>&1)
         if echo "$mk_err" | grep -q '\*\*\* \[Makefile:[0-9]*: result\] Error 3' && \
            echo "$make_err" | grep -q '\*\*\* \[Makefile:[0-9]*: result\] Error 3'; then
             clean_copy "$copy" "$dir"
             local mk_k=$("$MK" -C "$copy" -k all other 2>&1)
             clean_copy "$copy" "$dir"
-            local make_k=$("$MAKE" -C "$copy" -k all other 2>&1)
+            local make_k=$("$ORACLE" -C "$copy" -k all other 2>&1)
             if echo "$mk_k" | grep -q 'printf "other"' && \
                echo "$make_k" | grep -q 'printf "other"'; then
                 echo "ok F1 $dir"
@@ -313,7 +315,7 @@ test_m1() {
     local copy_real
     copy_real=$(cd "$copy" && pwd -P)
     local mk_out=$("$MK" -C "$copy" 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
-    local make_out=$("$MAKE" -C "$copy" 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
+    local make_out=$("$ORACLE" -C "$copy" 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
     if [ "$mk_out" = "$make_out" ]; then
         echo "ok M1 $dir"
         PASS=$((PASS + 1))
@@ -331,7 +333,7 @@ test_c1() {
     copy_real=$(cd "$copy" && pwd -P)
     local mk_out=$("$MK" -C "$copy" 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
     clean_copy "$copy" "$dir"
-    local make_out=$("$MAKE" -C "$copy" 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
+    local make_out=$("$ORACLE" -C "$copy" 2>&1 | sed "s|$copy_real|DIR|g" | normalize)
     if [ "$mk_out" = "$make_out" ]; then
         echo "ok C1 $dir"
         PASS=$((PASS + 1))
@@ -574,11 +576,11 @@ same_as_make() {
     clean_copy "$a" "$dir"
     clean_copy "$b" "$dir"
     case "$row" in U1|U2|again*) ;; *) false ;; esac && {
-        (cd "$a" && env ${envs[@]+"${envs[@]}"} "$MAKE" ${args[@]+"${args[@]}"} >/dev/null 2>&1 </dev/null) || true
+        (cd "$a" && env ${envs[@]+"${envs[@]}"} "$ORACLE" ${args[@]+"${args[@]}"} >/dev/null 2>&1 </dev/null) || true
         (cd "$b" && env ${envs[@]+"${envs[@]}"} "$ROOT/mk" ${args[@]+"${args[@]}"} >/dev/null 2>&1 </dev/null) || true
     }
     local make_out mk_out make_st=0 mk_st=0
-    make_out=$(cd "$a" && env ${envs[@]+"${envs[@]}"} "$MAKE" ${args[@]+"${args[@]}"} 2>&1 </dev/null) || make_st=$?
+    make_out=$(cd "$a" && env ${envs[@]+"${envs[@]}"} "$ORACLE" ${args[@]+"${args[@]}"} 2>&1 </dev/null) || make_st=$?
     mk_out=$(cd "$b" && env ${envs[@]+"${envs[@]}"} "$ROOT/mk" ${args[@]+"${args[@]}"} 2>&1 </dev/null) || mk_st=$?
     # Replace each tool's own copy path with DIR so paths from different temp dirs compare equal
     # gmake prints the physical path (pwd -P), mk prints env.cwd() (also physical)
