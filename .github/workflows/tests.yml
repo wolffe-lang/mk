@@ -1,0 +1,54 @@
+name: mk tests
+
+on:
+  pull_request:
+  push:
+    branches: [trunk]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      SHELL: /bin/sh
+      LC_ALL: C
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Prepare pinned tools
+        id: tools
+        run: |
+          tools="$RUNNER_TEMP/mk-tools"
+          mkdir -p "$tools/wolf" "$tools/oracle" "$tools/bin" "$RUNNER_TEMP/mk-home" "$RUNNER_TEMP/mk-tmp"
+          cd "$tools"
+          curl -fsSL --retry 3 -o wolf.tar.gz https://github.com/wolffe-lang/wolf-lang/releases/download/v0.2.36/wolf-0.2.36-x86_64-unknown-linux-gnu.tar.gz
+          curl -fsSL --retry 3 -o make.deb https://deb.debian.org/debian/pool/main/m/make-dfsg/make_4.4.1-2_amd64.deb
+          sha256sum -c <<'EOF'
+          d383c74c8cd123b9d9dfaa268271d4f004294f85c2b230237d0ef07027d9500d  wolf.tar.gz
+          70a9709e665383b06068ccd423d62ea191b65355f318a25565dbf324b254cec6  make.deb
+          EOF
+          tar -xzf wolf.tar.gz --strip-components=1 -C wolf
+          dpkg-deb -x make.deb oracle
+          ln -s "$tools/oracle/usr/bin/make" "$tools/bin/gmake"
+          printf '%s\n' "$tools/wolf" "$tools/bin" >> "$GITHUB_PATH"
+          printf 'MK_TEST_HOME=%s\nTMPDIR=%s\n' "$RUNNER_TEMP/mk-home" "$RUNNER_TEMP/mk-tmp" >> "$GITHUB_ENV"
+      - name: Build
+        id: build
+        run: env HOME="$MK_TEST_HOME" wolf build main.lu -o mk
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: env HOME="$MK_TEST_HOME" wolf test .
+      - name: Corpus
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: env HOME="$MK_TEST_HOME" /bin/bash ./test.sh
+      - name: B1 harness
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: env HOME="$MK_TEST_HOME" /bin/bash tests/b1.sh

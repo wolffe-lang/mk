@@ -102,8 +102,11 @@ RJ refuse
 E1 wide
 VR wide"
 
-# Count expected rows (trim leading newline first)
-EXPECTED=$(echo "$MATRIX" | tail -n +2 | wc -l)
+# The harness self-test drives only the post-build comparison rows.
+if [ "${1:-}" = "--b1-only" ]; then
+    MATRIX=$(printf '%s\n' "$MATRIX" | sed -n '/^B1 /p')
+fi
+EXPECTED=$(printf '%s\n' "$MATRIX" | grep -c .)
 PASS=0
 FAIL=0
 OK_LINES=""
@@ -185,16 +188,18 @@ test_n1() {
 
 # B1: files identical after build
 test_b1() {
-    local copy="$1" dir="$2"
+    local copy="$1" dir="$2" make_copy
+    local mk_status=0 make_status=0 equal=false
     clean_copy "$copy" "$dir"
-    "$MK" -C "$copy" >/dev/null 2>&1 || true
-    local mk_files=$(cd "$copy" && ls -1 2>/dev/null | sort)
-    local mk_bytes=$(cd "$copy" && cat * 2>/dev/null | md5)
-    clean_copy "$copy" "$dir"
-    "$MAKE" -C "$copy" >/dev/null 2>&1 || true
-    local make_files=$(cd "$copy" && ls -1 2>/dev/null | sort)
-    local make_bytes=$(cd "$copy" && cat * 2>/dev/null | md5)
-    if [ "$mk_files" = "$make_files" ] && [ "$mk_bytes" = "$make_bytes" ]; then
+    make_copy=$(mktemp -d)
+    cp -R "$copy/." "$make_copy/"
+    "$MK" -C "$copy" >/dev/null 2>&1 || mk_status=$?
+    "$MAKE" -C "$make_copy" >/dev/null 2>&1 || make_status=$?
+    if [ "$mk_status" -eq 0 ] && [ "$make_status" -eq 0 ] && diff -r "$copy" "$make_copy"; then
+        equal=true
+    fi
+    rm -rf "$make_copy"
+    if "$equal"; then
         echo "ok B1 $dir"
         PASS=$((PASS + 1))
     else
