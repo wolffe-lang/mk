@@ -431,18 +431,7 @@ fn run(mut f: Flags, make_default: str) -> int {
         map.set(mut env_names, name, 1)
     }
     // Set special variables: MAKE, CURDIR, MAKEFILE_LIST, MAKEFLAGS, MAKELEVEL, .DEFAULT_GOAL
-    // A command-line MAKE is already in the table. An empty inherited MAKE
-    // is still a definition and, under -e, still outranks the makefile.
-    if !map.has(cli_names, "MAKE") {
-        if map.has(env_names, "MAKE") {
-            let value = env.get("MAKE") else ""
-            let origin = if f.env_wins then "env-override" else "env"
-            set_var_origin(mut v, "MAKE", value, "=", 0, origin)
-            set_var_exported(mut v, "MAKE", true)
-        } else {
-            set_var_origin(mut v, "MAKE", make_default, "=", 0, "default")
-        }
-    }
+    set_var_origin(mut v, "MAKE", make_default, "=", 0, "default")
     // CURDIR: the working directory after -C (the physical path, symlinks resolved)
     let curdir = env.cwd() else |_| ""
     set_var(mut v, "CURDIR", curdir, ":=", 0)
