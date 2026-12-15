@@ -18,22 +18,6 @@ STANDARD="linear diamond phony auto ignore leaf vars continuation"
 B3_DIRS="linear diamond auto ignore leaf"
 B3_SOURCES="a base a result shared.txt"
 
-# Pre-flight: mk and make must exist
-if [ ! -x "$MK" ]; then
-    echo "ERROR: $MK not found or not executable"
-    exit 2
-fi
-if ! command -v "$MAKE" >/dev/null 2>&1; then
-    echo "ERROR: $MAKE not found"
-    exit 2
-fi
-# Pre-flight: the oracle must be GNU Make 4.4.1
-MAKE_VERSION=$("$MAKE" --version | head -1)
-if [ "$MAKE_VERSION" != "GNU Make 4.4.1" ]; then
-    echo "ERROR: $MAKE is not GNU Make 4.4.1 (got: $MAKE_VERSION)"
-    exit 2
-fi
-
 # Collect all unique directory names from the matrix
 ALL_DIRS="$STANDARD"
 for dir in fail missing cycle wide diamond refuse vars divergences; do
@@ -75,28 +59,59 @@ J1 wide
 J2 diamond
 R1 refuse
 P1 vars"
+# Read and validate all corpus rows before invoking either make.
+invalid_rows=0
 for rows in "$CORPUS_DIR"/*/rows; do
     d=$(basename "$(dirname "$rows")")
     local_env=""
-    while IFS= read -r line; do
+    line_no=0
+    while IFS= read -r line || [ -n "$line" ]; do
+        line_no=$((line_no + 1))
         case "$line" in
-            '') continue ;;
             '# env:'*)
                 # Extract the environment variables from the comment
                 local_env="${line#\# env: }"
                 continue
                 ;;
-            '#'*) continue ;;
+        esac
+        read -r name row_args <<< "$line"
+        case "$name" in
+            ''|'#'*) continue ;;
+            # A matrix kind (e.g. R) or the corpus name belongs outside NAME.
+            [ABCDEFGHIJKLMNOPQRSTUVWXYZ]|"$d")
+                printf "ERROR: %s:%s: invalid row name '%s'\n" "$rows" "$line_no" "$name" >&2
+                invalid_rows=$((invalid_rows + 1))
+                continue
+                ;;
         esac
         if [ "$d" = "divergences" ]; then
             MATRIX="$MATRIX
-D $d $line"
+D $d $name $row_args"
         else
             MATRIX="$MATRIX
-R $d $local_env $line"
+R $d $name $local_env $row_args"
         fi
     done < "$rows"
 done
+if [ "$invalid_rows" -ne 0 ]; then
+    exit 2
+fi
+
+# Pre-flight: mk and make must exist, and the oracle must be GNU Make 4.4.1.
+if [ ! -x "$MK" ]; then
+    echo "ERROR: $MK not found or not executable"
+    exit 2
+fi
+if ! command -v "$MAKE" >/dev/null 2>&1; then
+    echo "ERROR: $MAKE not found"
+    exit 2
+fi
+MAKE_VERSION=$("$MAKE" --version | head -1)
+if [ "$MAKE_VERSION" != "GNU Make 4.4.1" ]; then
+    echo "ERROR: $MAKE is not GNU Make 4.4.1 (got: $MAKE_VERSION)"
+    exit 2
+fi
+
 MATRIX="$MATRIX
 RJ refuse
 E1 wide
