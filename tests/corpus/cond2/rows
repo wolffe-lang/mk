@@ -1,4 +1,4 @@
-paren-unequal -f paren-unequal.mk
+cond2 paren-unequal -f paren-unequal.mk
 paren-space -f paren-space.mk
 quote-double -f quote-double.mk
 quote-mixed -f quote-mixed.mk
