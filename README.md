@@ -43,6 +43,8 @@ Usage: mk [-f FILE] [-C DIR] [-n] [-s] [-k] [-j [N]] [-p] [-I DIR] [-e] [NAME=VA
 
 Command-line assignments support `=`, `:=` (also `::=`), `+=`, and `?=`.
 Other assignment operators, including `!=`, are refused on the command line.
+Effective command-line values travel in `MAKEFLAGS` so recursive builds keep their
+precedence, including values with spaces.
 
 ## The subset
 
@@ -85,11 +87,16 @@ Other assignment operators, including `!=`, are refused on the command line.
 | `ifeq` / `ifneq` / `ifdef` / `ifndef` / `else` / `endif` | `ifeq ($(A),$(B))` |
 | `define` / `endef` | `define NAME` … `endef` |
 | `undefine` | `undefine NAME` |
-| `override NAME = v` | `override A = 2` (wins over CLI) |
-| `export NAME` / `export NAME = v` | `export Y = 2` |
+| `override NAME = v` | `override A = 2` (wins over CLI); `+=` appends and `?=` only sets an undefined name |
+| `export NAME…` / `export NAME = v` | `export X Y` or `export Y = 2` |
 | `export` (bare) | every variable exported |
-| `unexport NAME` | `unexport HOME` |
+| `unexport NAME…` | `unexport X Y` |
 | `-e` | environment variables override Makefile assignments |
+
+`$(shell …)` and makefile `!=` use the applicable exported variables. If expanding an
+export requires building its environment again, that name uses its value from the
+incoming environment, or an empty value if absent. Shell expansion uses `/usr/bin/env`
+to pass the child environment without modifying the reader’s environment.
 
 ### Refused (exit 2, one line on stderr naming the construct)
 
