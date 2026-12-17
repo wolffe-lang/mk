@@ -1699,8 +1699,8 @@ fn parse_lines(
             line_num += 1
             continue
         }
-        // Ordinary assignments never replace a command-line or override value.
-        if !map.has(cli_names, assignment.name) && var_origin(v, assignment.name) != "override" {
+        // Apply the assignment to the variable table, respecting CLI overrides
+        if !map.has(cli_names, assignment.name) {
             // If env_wins is true, check if the variable is in the environment
             if env_wins {
                 if map.has(env_names, assignment.name) {

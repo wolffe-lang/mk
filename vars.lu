@@ -94,16 +94,6 @@ fn store_shell_status(mut v: Vars, status: int, line: int) {
     }
 }
 
-fn join_append(prior: str, value: str) -> str {
-    if prior == "" {
-        return value
-    }
-    if value == "" {
-        return prior
-    }
-    prior + " " + value
-}
-
 /// Set a variable with a given flavour.
 /// If `skip_if_set` is true and the name is already in the table, the assignment is a no-op.
 /// This is used for command-line overrides: a Makefile assignment to a command-line name
@@ -131,10 +121,10 @@ fn set_var_impl(mut v: Vars, name: str, value: str, flavour: str, line: int, ski
                     Cycle(l, n) => value,
                     Refuse(l, msg) => value,
                 }
-                join_append(existing, expanded)
+                existing + " " + expanded
             } else {
                 // Append to recursive: store the text
-                join_append(existing, value)
+                existing + " " + value
             }
             map.set(
                 mut v.table,
@@ -243,7 +233,7 @@ fn set_command_assignment(mut v: Vars, a: Assignment) -> bool ! {
     true
 }
 
-/// Apply the normal operator rules and mark the resulting assignment's origin.
+/// Set a Makefile assignment with an origin; a refused construct in an immediate value is the caller's to report.
 fn set_var_checked_origin(
     mut v: Vars,
     name: str,
@@ -252,19 +242,16 @@ fn set_var_checked_origin(
     line: int,
     origin: str,
 ) -> () ! {Unterminated(int, str), Refuse(int, str)} {
-    let in_env = map.has(v.env_names, name)
-    if flavour == "?=" && (var_defined(v, name) || in_env) {
+    if flavour == ":=" {
+        let expanded = expand_store(mut v, value, line) else |e| match e {
+            Unterminated(l, m) => return Unterminated(l, m),
+            Cycle(l, n) => value,
+            Refuse(l, msg) => return Refuse(l, msg),
+        }
+        map.set(mut v.table, name, make_var(expanded, ":=", line, false, origin))
         return
     }
-    if flavour == "+=" && !var_defined(v, name) && in_env {
-        let prior = env.get(name) else ""
-        set_var_origin(mut v, name, prior, "=", line, "env")
-    }
-    let exported = var_exported(v, name) || in_env
-    let op = if flavour == "?=" { "=" } else { flavour }
-    set_var_checked(mut v, name, value, op, line)?
-    let after = map.get(v.table, name) else { return }
-    map.set(mut v.table, name, make_var(after.value, after.flavour, line, exported, origin))
+    map.set(mut v.table, name, make_var(value, flavour, line, false, origin))
 }
 
 /// Remove a variable (undefine).
