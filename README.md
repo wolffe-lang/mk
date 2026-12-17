@@ -41,6 +41,9 @@ Usage: mk [-f FILE] [-C DIR] [-n] [-s] [-k] [-j [N]] [-p] [-I DIR] [-e] [NAME=VA
   NAME=VALUE set a variable from the command line
 ```
 
+Command-line assignments support `=`, `:=` (also `::=`), `+=`, and `?=`.
+Other assignment operators, including `!=`, are refused on the command line.
+
 ## The subset
 
 ### Accepted

@@ -203,6 +203,36 @@ fn set_var_checked(mut v: Vars, name: str, value: str, flavour: str, line: int) 
     set_var(mut v, name, value, flavour, line)
 }
 
+/// Apply a CLI operand using the ordinary assignment operations, then mark its origin.
+fn set_command_assignment(mut v: Vars, a: Assignment) -> bool ! {
+    Unterminated(int, str),
+    Refuse(int, str),
+} {
+    if a.op == "?=" {
+        if var_defined(v, a.name) {
+            return var_origin(v, a.name) == "cli"
+        }
+        let _ = env.get(a.name) else |e| match e {
+            missing => { set_var(mut v, a.name, a.value, "=", 0); "" },
+            utf8 => { return false },
+        }
+        if !var_defined(v, a.name) {
+            return false
+        }
+    } else {
+        if a.op == "+=" && !var_defined(v, a.name) {
+            let prior = env.get(a.name) else ""
+            if prior != "" {
+                set_var_origin(mut v, a.name, prior, "=", 0, "env")
+            }
+        }
+        set_var_checked(mut v, a.name, a.value, a.op, 0)?
+    }
+    let val = map.get(v.table, a.name) else { return false }
+    map.set(mut v.table, a.name, make_var(val.value, val.flavour, val.line, true, "cli"))
+    true
+}
+
 /// Set a Makefile assignment with an origin; a refused construct in an immediate value is the caller's to report.
 fn set_var_checked_origin(
     mut v: Vars,
