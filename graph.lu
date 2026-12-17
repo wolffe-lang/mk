@@ -1,7 +1,7 @@
 //! graph.lu — dependency graph, DFS, cycle detection, out-of-date decision.
 //!
 //! Targets, prerequisites merged across rules, the DFS discovery order,
-//! cycle detection, out-of-date decision (full-resolution stat mtimes, fs.exists).
+//! cycle detection, out-of-date decision (fs.modified_ms, fs.exists).
 //!
 //! README §2.1 names three cases for a prerequisite:
 //!   1. It has a rule — build it (recursively).
@@ -182,7 +182,7 @@ fn is_out_of_date(g: Graph, name: str, built: Map[str, int]) -> bool {
         return true
     }
     // If any prerequisite is newer, the target is out of date
-    let target_mtime = fs.stat(name) else {
+    let target_mtime = fs.modified_ms(name) else {
         return true
     }
     for p in node.prereqs {
@@ -200,19 +200,14 @@ fn is_out_of_date(g: Graph, name: str, built: Map[str, int]) -> bool {
         if !fs.exists(p) {
             return true
         }
-        let prereq_mtime = fs.stat(p) else {
+        let prereq_mtime = fs.modified_ms(p) else {
             continue
         }
-        if file_is_newer(prereq_mtime, target_mtime) {
+        if prereq_mtime > target_mtime {
             return true
         }
     }
     return false
-}
-
-/// Compare the two-word timestamps without rounding or multiplying seconds.
-fn file_is_newer(a: fs.Info, b: fs.Info) -> bool {
-    a.mtime_s > b.mtime_s || a.mtime_s == b.mtime_s && a.mtime_ns > b.mtime_ns
 }
 
 /// Get the list of newer prerequisites for a target.
@@ -224,7 +219,7 @@ fn newer_prereqs(g: Graph, name: str, built: Map[str, int]) -> List[str] {
     if !fs.exists(name) {
         return node.prereqs
     }
-    let target_mtime = fs.stat(name) else {
+    let target_mtime = fs.modified_ms(name) else {
         return node.prereqs
     }
     for p in node.prereqs {
@@ -243,10 +238,10 @@ fn newer_prereqs(g: Graph, name: str, built: Map[str, int]) -> List[str] {
             (mut result).push(p)
             continue
         }
-        let prereq_mtime = fs.stat(p) else {
+        let prereq_mtime = fs.modified_ms(p) else {
             continue
         }
-        if file_is_newer(prereq_mtime, target_mtime) {
+        if prereq_mtime > target_mtime {
             (mut result).push(p)
         }
     }
