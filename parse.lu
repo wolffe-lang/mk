@@ -1312,42 +1312,115 @@ fn parse_lines(
             line_num += 1
             continue
         }
-        // Bare export changes the default; explicit lists do not assign values.
-        if stripped.starts_with("export ") ||
-            stripped.starts_with("export\t") ||
-            stripped == "export" {
+        // Check for export NAME, export NAME = v, or bare export
+        if stripped.starts_with("export ") || stripped == "export" {
             if stripped == "export" {
+                // Bare export: export all variables
                 v.export_all = true
                 line_num += 1
                 continue
             }
+            // export NAME or export NAME = v
             let rest = stripped[7..].trim()
-            let a = parse_assignment(rest, line_number) else {
-                for name in rest.words() {
-                    set_var_exported(mut v, name, true)
+            if rest.len == 0 {
+                line_num += 1
+                continue
+            }
+            // Check for operator
+            let op = if rest.contains(":=") {
+                ":="
+            } else if rest.contains("+=") {
+                "+="
+            } else if rest.contains("?=") {
+                "?="
+            } else if rest.contains("=") {
+                "="
+            } else {
+                ""
+            }
+            // Extract the name
+            let name = if op.len > 0 {
+                let eq_pos = if op == ":=" {
+                    rest.find(":=") else 0
+                } else if op == "+=" {
+                    rest.find("+=") else 0
+                } else if op == "?=" {
+                    rest.find("?=") else 0
+                } else {
+                    rest.find("=") else 0
+                }
+                if eq_pos <= 0 {
+                    rest
+                } else {
+                    rest[0..eq_pos].trim()
+                }
+            } else {
+                rest
+            }
+            if name.len == 0 {
+                line_num += 1
+                continue
+            }
+            // Remove from unexported list (export after unexport re-exports)
+            var i = 0
+            while i < v.unexported.len {
+                if v.unexported[i] == name {
+                    let _ = (mut v.unexported).swap_remove(i)
+                    continue
+                }
+                i += 1
+            }
+            // Set the exported flag
+            set_var_exported(mut v, name, true)
+            // If there's an operator, also set the value
+            if op.len > 0 {
+                let value = if op == ":=" {
+                    let p = (rest.find(":=") else 0) + 2
+                    rest[p..].trim()
+                } else if op == "+=" {
+                    let p = (rest.find("+=") else 0) + 2
+                    rest[p..].trim()
+                } else if op == "?=" {
+                    let p = (rest.find("?=") else 0) + 2
+                    rest[p..].trim()
+                } else {
+                    let p = (rest.find("=") else 0) + 1
+                    rest[p..].trim()
+                }
+                set_var_checked(mut v, name, value, op, line_number) else |e| match e {
+                    // A fatal error stops the reader at once (an included file's too)
+                    Unterminated(l, m) => {
+                        return Parse(ParseErr { file: file, line: l, message: m })
+                    },
+                    Refuse(l, msg) => {
+                        return Parse(ParseErr { file: file, line: l, message: msg[4..msg.len] })
+                    },
+                }
+                // Re-set the exported flag (set_var may have created a new Var)
+                set_var_exported(mut v, name, true)
+            }
+            line_num += 1
+            continue
+        }
+        // Check for unexport NAME or bare unexport
+        if stripped.starts_with("unexport ") || stripped == "unexport" {
+            if stripped == "unexport" {
+                // Bare unexport: clear export_all and unexport all variables
+                v.export_all = false
+                // Unexport all variables in the table
+                for name in map.keys(v.table) {
+                    (mut v.unexported).push(name)
                 }
                 line_num += 1
                 continue
             }
-            if !map.has(cli_names, a.name) && var_origin(v, a.name) != "override" {
-                set_var_checked(mut v, a.name, a.value, a.op, line_number) else |e| match e {
-                    Unterminated(l, m) => { return Parse(ParseErr { file: file, line: l, message: m }) },
-                    Refuse(l, msg) => { return Parse(ParseErr { file: file, line: l, message: msg[4..msg.len] }) },
-                }
-            }
-            set_var_exported(mut v, a.name, true)
-            line_num += 1
-            continue
-        }
-        if stripped.starts_with("unexport ") ||
-            stripped.starts_with("unexport\t") ||
-            stripped == "unexport" {
-            if stripped == "unexport" {
-                v.export_all = false
-            } else {
-                for name in stripped[9..].words() {
-                    set_var_exported(mut v, name, false)
-                }
+            // unexport NAME
+            let name = stripped[9..].trim()
+            if name.len > 0 {
+                // Add to the unexported list
+                (mut v.unexported).push(name)
+                // Clear the exported flag
+                set_var_exported(mut v, name, false)
             }
             line_num += 1
             continue

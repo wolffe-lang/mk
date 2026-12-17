@@ -36,8 +36,7 @@ struct Vars {
     table: Map[str, Var],
     // Whether bare `export` was seen (export all variables)
     export_all: bool,
-    // Explicit directives survive assignment and do not define a variable.
-    exported_names: List[str],
+    // Names that were explicitly unexported
     unexported: List[str],
     // The reader's options, kept for $(eval …), which reads makefile text
     cli_names: Map[str, int],
@@ -60,7 +59,6 @@ fn new_vars() -> Vars {
     var v = Vars {
         table: Map[str, Var](),
         export_all: false,
-        exported_names: List[str](),
         unexported: List[str](),
         cli_names: Map[str, int](),
         env_names: Map[str, int](),
@@ -301,15 +299,12 @@ fn var_flavour(v: Vars, name: str) -> str {
     return val.flavour
 }
 
-/// Whether a name was explicitly exported or its current binding requests export.
+/// Get the exported flag of a variable, or false if not found.
 fn var_exported(v: Vars, name: str) -> bool {
-    for explicit in v.exported_names {
-        if explicit == name {
-            return true
-        }
+    let val = map.get(v.table, name) else {
+        return false
     }
-    let val = map.get(v.table, name) else { return false }
-    val.exported
+    return val.exported
 }
 
 /// Get the origin of a variable, or empty string if not found.
@@ -351,27 +346,13 @@ fn in_rule(v: Vars) -> bool {
     var_defined(v, "@")
 }
 
-fn remove_export_name(mut names: List[str], name: str) {
-    var i = 0
-    while i < names.len {
-        if names[i] == name {
-            let _ = (mut names).swap_remove(i)
-        } else {
-            i = i + 1
-        }
-    }
-}
-
-/// Record a name directive without creating an empty variable binding.
+/// Set the exported flag of a variable.
 fn set_var_exported(mut v: Vars, name: str, exported: bool) {
-    remove_export_name(mut v.exported_names, name)
-    remove_export_name(mut v.unexported, name)
-    if exported {
-        (mut v.exported_names).push(name)
-    } else {
-        (mut v.unexported).push(name)
+    let val = map.get(v.table, name) else {
+        // Variable doesn't exist; create it with the exported flag
+        map.set(mut v.table, name, make_var("", "=", 0, exported, ""))
+        return
     }
-    let val = map.get(v.table, name) else { return }
     map.set(mut v.table, name, make_var(val.value, val.flavour, val.line, exported, val.origin))
 }
 
@@ -454,9 +435,6 @@ fn shell_name(name: str) -> bool {
 /// from the environment (their current value), the exported ones, and
 /// everything when `export` stands alone; an unexported name is removed.
 fn export_environment(v: Vars) -> () ! {invalid} {
-    for name in v.unexported {
-        env_unset(name)?
-    }
     // For each variable in the table, in definition order:
     // - if it is unexported by name (`unexport NAME`) → `env_unset(name)`
     // - else if `export` alone was seen, or the variable is marked exported,
@@ -481,9 +459,8 @@ fn export_environment(v: Vars) -> () ! {invalid} {
         // A name the shell can hold is exported when `export` stood alone, when it is
         // marked exported, or when it came from the environment or the command line;
         // gmake exports any other name only when the makefile exports it
-        let explicit = var_exported(v, name)
-        let wanted = v.export_all || explicit || val.origin == "env" || val.origin == "cli"
-        let should_export = if shell_name(name) then wanted else explicit && val.origin != "cli"
+        let wanted = v.export_all || val.exported || val.origin == "env" || val.origin == "cli"
+        let should_export = if shell_name(name) then wanted else val.exported && val.origin != "cli"
         if should_export {
             // Expand the value (recursive variables expand now)
             let expanded = expand(v, val.value, val.line) else |e| match e {
