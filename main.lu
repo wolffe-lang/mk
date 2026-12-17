@@ -17,7 +17,6 @@
 use std.env
 use std.fs
 use std.str
-use std.strbuf
 use std.map
 
 /// The version string, embedded at build time; the VERSION file says the same.
@@ -359,108 +358,42 @@ fn parse_and_build(
     return (db, g)
 }
 
-/// MAKEFLAGS uses backslash-escaped words, not shell quoting.
-fn makeflags_words(text: str) -> List[str] {
-    let raw = text.bytes()
-    var words = List[str]()
-    var word = strbuf.new()
-    var i = 0
-    var start = 0
-    while i < raw.len {
-        let b = raw[i] as int
-        if b == 92 && i + 1 < raw.len {
-            strbuf.push_str(mut word, text[start..i])
-            start = i + 1
-            i = i + 2
-            continue
-        }
-        if b == 32 || b == 9 || b == 10 {
-            strbuf.push_str(mut word, text[start..i])
-            let value = strbuf.to_str(word)
-            if value != "" {
-                (mut words).push(value)
-            }
-            word = strbuf.new()
-            start = i + 1
-        }
-        i = i + 1
-    }
-    strbuf.push_str(mut word, text[start..])
-    let value = strbuf.to_str(word)
-    if value != "" {
-        (mut words).push(value)
-    }
-    words
-}
-
-fn makeflags_escape(text: str) -> str {
-    text.replace("\\", "\\\\").replace(" ", "\\ ").replace("\t", "\\\t").replace("\n", "\\\n")
-}
-
-/// Inherited assignments have CLI origin; explicit CLI operands come after them.
+/// Parse MAKEFLAGS from the environment and merge into the flags.
+/// MAKEFLAGS contains single-letter flags (k, n, s) and optionally " -jN".
+/// CLI flags take precedence over environment flags.
 fn merge_env_flags(mut f: Flags) {
+    // Only apply MAKEFLAGS if it's in the environment (i.e., we're a sub-make)
     let makeflags = env.get("MAKEFLAGS") else ""
-    if makeflags == "" {
+    if makeflags.len == 0 {
         return
     }
-    var inherited = List[str]()
-    var assignments = false
-    let words = makeflags_words(makeflags)
+    // Parse the flags: single-letter flags (k, n, s) and " -jN"
+    // CLI flags take precedence, so only apply env flags if the CLI didn't set them
     var i = 0
-    while i < words.len {
-        let w = words[i]
-        if w == "--" {
-            assignments = true
-        } else if w.contains("=") && (assignments || !w.starts_with("-")) {
-            (mut inherited).push(w)
-        } else if !assignments {
-            if w.starts_with("-j") {
+    while i < makeflags.len {
+        let c = makeflags[i..i + 1]
+        if c == "k" && !f.keep_going {
+            f.keep_going = true
+        } else if c == "n" && !f.dry_run {
+            f.dry_run = true
+        } else if c == "s" && !f.silent {
+            f.silent = true
+        } else if c == " " {
+            // Look for -jN
+            let rest = makeflags[i + 1..]
+            if rest.starts_with("-j") {
                 if f.jobs <= 1 {
-                    let value = if w == "-j" && i + 1 < words.len { words[i + 1] } else { w[2..] }
-                    let n = value.to_int() else 0
+                    // CLI didn't set -j; parse the env value
+                    let jrest = rest[2..]
+                    let n = jrest.to_int() else 0
                     if n > 0 {
                         f.jobs = n
                     }
                 }
-            } else if i == 0 && !w.starts_with("-") {
-                if w.contains("k") { f.keep_going = true }
-                if w.contains("n") { f.dry_run = true }
-                if w.contains("s") { f.silent = true }
-            } else if w == "-k" {
-                f.keep_going = true
-            } else if w == "-n" {
-                f.dry_run = true
-            } else if w == "-s" {
-                f.silent = true
             }
         }
-        i = i + 1
+        i += 1
     }
-    for arg in f.overrides {
-        (mut inherited).push(arg)
-    }
-    f.overrides = inherited
-}
-
-/// Serialize the effective CLI values before reading any makefile overrides.
-fn inherited_assignments(v: Vars, overrides: List[str]) -> str {
-    var names = List[str]()
-    for arg in overrides {
-        let a = command_assignment(arg) else { continue }
-        if var_origin(v, a.name) == "cli" {
-            (mut names).push(a.name)
-        }
-    }
-    var out = ""
-    for name in dedup(names) {
-        let op = if var_flavour(v, name) == ":=" { ":=" } else { "=" }
-        if out == "" {
-            out = " --"
-        }
-        out = out + " " + makeflags_escape(name + op + var_value(v, name))
-    }
-    // MAKEFLAGS is recursive in the table, so store a literal dollar as $$.
-    out.replace("$", "$$")
 }
 
 /// Parse the operator separately from the variable name, retaining trailing value bytes.
@@ -560,8 +493,11 @@ fn run(mut f: Flags) -> int {
     if f.jobs > 1 {
         makeflags = makeflags + " -j{f.jobs}"
     }
-    makeflags = makeflags + inherited_assignments(v, f.overrides)
-    set_var(mut v, "MAKEFLAGS", makeflags, "=", 0)
+    if makeflags.len > 0 {
+        set_var(mut v, "MAKEFLAGS", makeflags, "=", 0)
+    } else {
+        set_var(mut v, "MAKEFLAGS", "", "=", 0)
+    }
     // MAKELEVEL: read from the environment at start (default 0)
     let makelevel_str = env.get("MAKELEVEL") else "0"
     let makelevel = makelevel_str.to_int() else 0
