@@ -149,7 +149,8 @@ wolf fmt --check *.lu
 
 `test.sh` runs each corpus directory in a fresh `mktemp -d` copy, comparing `mk` against
 GNU `gmake` on the same Makefile. A row passes when the two tools agree on the observable
-behaviour (output, exit status and the files written). The oracle is GNU make 4.4.1 beside it.
+behaviour (output, exit status and the files written). The oracle is GNU make 4.4.1 beside it. The build-byte check uses Python 3 to compare
+relative entries and each file independently; both builds must succeed.
 
 Each corpus directory but `refuse` carries a `rows` file (one row per line; the first word
 is the row name, the rest are the arguments). A name starting with `again` compares the
