@@ -396,50 +396,29 @@ fn merge_env_flags(mut f: Flags) {
     }
 }
 
-/// Parse the operator separately from the variable name, retaining trailing value bytes.
-fn command_assignment(text: str) -> Assignment ! {none} {
-    let eq = text.find("=") else { return none }
-    if eq == 0 {
-        return none
-    }
-    let before = text.get(eq - 1..eq) else ""
-    var op = "="
-    var end = eq
-    if before == "!" {
-        // A shell assignment on the command line is outside this subset.
-        return none
-    }
-    if before == ":" || before == "+" || before == "?" {
-        op = before + "="
-        end = eq - 1
-        if before == ":" && end > 0 && (text.get(end - 1..end) else "") == ":" {
-            end = end - 1
-        }
-    }
-    let name = text[0..end].trim()
-    if name == "" || name.contains(":") || name.contains(" ") || name.contains("\t") {
-        return none
-    }
-    Assignment { name: name, op: op, value: text[eq + 1..].trim_start(), line: 0 }
-}
-
 fn run(mut f: Flags) -> int {
-    // Merge MAKEFLAGS from the environment (for sub-makes).
+    // Merge MAKEFLAGS from the environment (for sub-makes)
     merge_env_flags(mut f)
+    // First, collect CLI override names
     var cli_names = Map[str, int]()
+    for o in f.overrides {
+        let eq = o.find("=") else {
+            continue
+        }
+        let name = o[0..eq]
+        map.set(mut cli_names, name, 1)
+    }
+    // Seed the variable table with command-line overrides (origin: "cli", exported)
     var v = new_vars()
     for o in f.overrides {
-        let a = command_assignment(o) else {
-            eprint("mk: unsupported command-line assignment: {o}")
-            return 2
+        let eq = o.find("=") else {
+            continue
         }
-        let installed = set_command_assignment(mut v, a) else |e| match e {
-            Unterminated(_, msg) => { eprint("mk: {msg}"); return 2 },
-            Refuse(_, msg) => { eprint("mk: {msg}"); return 2 },
-        }
-        if installed {
-            map.set(mut cli_names, a.name, 1)
-        }
+        let name = o[0..eq]
+        let value = o[eq + 1..]
+        set_var_origin(mut v, name, value, "=", 0, "cli")
+        // CLI variables are always exported
+        set_var_exported(mut v, name, true)
     }
     // Build a map of environment variable names (for origin tracking)
     var env_names = Map[str, int]()
