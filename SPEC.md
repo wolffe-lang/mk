@@ -21,7 +21,7 @@ and a dependency graph, correctly, is the exercise.
 
 ### What this exercises
 
-Process spawning and waiting (`std.process`), file mtimes (`fs.modified_ms`), a DAG with
+Process spawning and waiting (`std.process`), file mtimes (`fs.stat`), a DAG with
 cycle detection, a topological scheduler with bounded parallelism, a line-oriented
 parser with continuation lines and tab-prefixed recipes, variable expansion with
 recursion and immediate/deferred semantics, and a differential test against a real tool.
@@ -96,7 +96,7 @@ running nothing, except lines that contain `$(MAKE)` (out of scope: treat as any
 - **FR-2** Variable flavours and `+=`, `?=`, `$$`, env visibility, `NAME=value` on the
   command line (overrides the file).
 - **FR-3** Automatic variables `$@ $< $^ $?`.
-- **FR-4** The out-of-date rule of §2.1 with millisecond mtimes; `.PHONY`.
+- **FR-4** The out-of-date rule of §2.1 with full-resolution mtimes; `.PHONY`.
 - **FR-5** Recipe execution semantics: `sh -c` per line, echo, `@`, `-`, exit status
   propagation; `mk: *** [Makefile:LINE: target] Error N` on failure, exit 2.
 - **FR-6** Goals on the command line; the default goal otherwise.
@@ -131,7 +131,7 @@ mk --help
   with recursion (detect infinite recursion: `mk: *** Recursive variable 'X' references
   itself (eventually).  Stop.`), the automatic variables injected per target.
 - `graph.lu` — targets, prerequisites merged across rules, the DFS discovery order,
-  cycle detection, out-of-date decision (`fs.modified_ms`, `fs.exists`).
+  cycle detection, out-of-date decision (`fs.stat`, `fs.exists`).
 - `run.lu` — the scheduler: a ready queue in discovery order, up to N children via
   `std.process` (`command("sh")`, args `-c LINE`), `wait_status` on each, the results;
   for `-j 1` the loop is the serial case. The std has no wait-any at this pin: either
