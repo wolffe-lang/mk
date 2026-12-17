@@ -42,6 +42,8 @@ struct Vars {
     // The reader's options, kept for $(eval …), which reads makefile text
     cli_names: Map[str, int],
     env_names: Map[str, int],
+    // The original environment is the fallback when an export expands itself.
+    initial_env: Map[str, str],
     env_wins: bool,
     // True while the makefiles are read; false while recipes are expanded
     reading: bool,
@@ -64,11 +66,16 @@ fn new_vars() -> Vars {
         unexported: List[str](),
         cli_names: Map[str, int](),
         env_names: Map[str, int](),
+        initial_env: Map[str, str](),
         env_wins: false,
         reading: false,
         evaluated: new_database(),
         commands_started: 0,
         recipes: Map[str, str](),
+    }
+    for entry in env_vars() {
+        let eq = entry.find("=") else { continue }
+        map.set(mut v.initial_env, entry[0..eq], entry[eq + 1..])
     }
     init_auto_forms(mut v)
     v
@@ -207,7 +214,7 @@ fn set_var_checked(mut v: Vars, name: str, value: str, flavour: str, line: int) 
             Cycle(l, n) => value,
             Refuse(l, msg) => return Refuse(l, msg),
         }
-        let (out, status) = shell_output(command)
+        let (out, status) = shell_with_env(v, command, "")
         store_shell_status(mut v, status, line)
         set_var(mut v, name, out, "=", line)
         return
@@ -450,57 +457,95 @@ fn shell_name(name: str) -> bool {
     name.len > 0
 }
 
-/// Give recipes the environment GNU make gives them: variables that came
-/// from the environment (their current value), the exported ones, and
-/// everything when `export` stands alone; an unexported name is removed.
-fn export_environment(v: Vars) -> () ! {invalid} {
-    for name in v.unexported {
-        env_unset(name)?
+struct EnvEdit {
+    name: str,
+    value: str,
+    present: bool,
+}
+
+fn exported_value(v: Vars, name: str, val: Var, visiting: str) -> str {
+    let chain = "\n" + visiting
+    if chain.contains("\n{name}\n") {
+        // GNU make falls back to the incoming environment instead of
+        // expanding a variable whose value requires this environment again.
+        return map.get(v.initial_env, name) else ""
     }
-    // For each variable in the table, in definition order:
-    // - if it is unexported by name (`unexport NAME`) → `env_unset(name)`
-    // - else if `export` alone was seen, or the variable is marked exported,
-    //   or its origin is the environment or CLI → `env_set(name, value)`
+    if val.flavour == ":=" || !val.value.contains("$") {
+        return val.value
+    }
+    var scratch = copy v
+    var st = ShellStatus { last: 0 - 1 }
+    expand_inner(mut st, mut scratch, val.value, chain + name + "\n", val.line) else val.value
+}
+
+/// The same export policy is used for recipes and makefile-time shell commands.
+fn export_edits(v: Vars, visiting: str) -> List[EnvEdit] {
+    var edits = List[EnvEdit]()
+    for name in v.unexported {
+        (mut edits).push(EnvEdit { name: name, value: "", present: false })
+    }
     for name in map.keys(v.table) {
-        // Check if the name is in the unexported list
-        var is_unexported = false
-        for u in v.unexported {
-            if u == name {
-                is_unexported = true
-                break
-            }
-        }
-        if is_unexported {
-            env_unset(name)?
+        if contains_export_name(v.unexported, name) {
             continue
         }
-        // Check if the variable should be exported
-        let val = map.get(v.table, name) else {
-            continue
-        }
-        // A name the shell can hold is exported when `export` stood alone, when it is
-        // marked exported, or when it came from the environment or the command line;
-        // gmake exports any other name only when the makefile exports it
+        let val = map.get(v.table, name) else { continue }
         let explicit = var_exported(v, name)
         let wanted = v.export_all || explicit || val.origin == "env" || val.origin == "cli"
-        let should_export = if shell_name(name) then wanted else explicit && val.origin != "cli"
-        if should_export {
-            // Expand the value (recursive variables expand now)
-            let expanded = expand(v, val.value, val.line) else |e| match e {
-                Unterminated(l, m) => val.value,
-                Cycle(l, n) => val.value,
-                Refuse(l, msg) => val.value,
-            }
-            // MAKELEVEL is exported as MAKELEVEL + 1 (for sub-makes)
-            if name == "MAKELEVEL" {
-                let level = expanded.to_int() else 0
-                env_set(name, "{level + 1}")?
-            } else {
-                env_set(name, expanded)?
-            }
+        let present = if shell_name(name) { wanted } else { explicit && val.origin != "cli" }
+        if !present {
+            (mut edits).push(EnvEdit { name: name, value: "", present: false })
+            continue
+        }
+        let value = exported_value(v, name, val, visiting)
+        let child_value = if name == "MAKELEVEL" {
+            let level = value.to_int() else 0
+            "{level + 1}"
         } else {
-            // Unexported Makefile variable: remove from environment
-            env_unset(name)?
+            value
+        }
+        (mut edits).push(EnvEdit { name: name, value: child_value, present: true })
+    }
+    edits
+}
+
+fn contains_export_name(names: List[str], target: str) -> bool {
+    for name in names {
+        if name == target {
+            return true
         }
     }
+    false
+}
+
+/// Give recipes their exported variables at the start of execution.
+fn export_environment(v: Vars) -> () ! {invalid} {
+    for edit in export_edits(v, "") {
+        if edit.present {
+            env_set(edit.name, edit.value)?
+        } else {
+            env_unset(edit.name)?
+        }
+    }
+}
+
+/// Build a per-child environment without mutating the makefile reader's environment.
+fn shell_environment(v: Vars, visiting: str) -> List[str] {
+    var values = Map[str, str]()
+    for raw in env_vars() {
+        let eq = raw.find("=") else { continue }
+        map.set(mut values, raw[0..eq], raw[eq + 1..])
+    }
+    for edit in export_edits(v, visiting) {
+        if edit.present {
+            map.set(mut values, edit.name, edit.value)
+        } else {
+            let _ = map.remove(mut values, edit.name)
+        }
+    }
+    var entries = List[str]()
+    for name in map.keys(values) {
+        let value = map.get(values, name) else { continue }
+        (mut entries).push(name + "=" + value)
+    }
+    entries
 }

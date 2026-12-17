@@ -213,7 +213,7 @@ fn call_function(
         return if f == ":=" || f == "::=" then "simple" else "recursive"
     }
     if name == "shell" {
-        let (out, status) = shell_output(args)
+        let (out, status) = shell_with_env(v, args, visiting)
         st.last = status
         return out
     }
@@ -389,10 +389,26 @@ fn sort_unique(words: List[str]) -> List[str] {
 /// other newline turned into a space, and its exit status. The child's
 /// standard error is this program's.
 fn shell_output(cmd: str) -> (str, int) {
+    capture_shell(cmd, false, List[str]())
+}
+
+fn shell_with_env(v: Vars, cmd: str, visiting: str) -> (str, int) {
+    capture_shell(cmd, true, shell_environment(v, visiting))
+}
+
+fn capture_shell(cmd: str, explicit: bool, entries: List[str]) -> (str, int) {
     var p = process.pipe() else |e| match e {
         io => return ("", 127),
     }
-    var c = process.command("/bin/sh")
+    var c = if explicit { process.command("/usr/bin/env") } else { process.command("/bin/sh") }
+    if explicit {
+        process.push_arg(mut c, "-i")
+        process.push_arg(mut c, "--")
+        for entry in entries {
+            process.push_arg(mut c, entry)
+        }
+        process.push_arg(mut c, "/bin/sh")
+    }
     process.push_arg(mut c, "-c")
     process.push_arg(mut c, cmd)
     process.set_stdout(mut c, p.write)
